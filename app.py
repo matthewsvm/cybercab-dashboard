@@ -593,10 +593,8 @@ def _render_all_cities(frame, cities):
         *[{"date": pd.Timestamp(row["date"]), "count": row["est_fleet"], "operator": row["operator"]}
           for row in national],
     ])
-    line = px.line(national_line, x="date", y="count", color="operator", markers=True)
-    line.update_layout(yaxis_title="Estimated vehicles", xaxis_title=None, legend_title=None, height=420)
-    line.update_yaxes(showgrid=False, rangemode="tozero")
-    line.update_xaxes(showgrid=False)
+    line = _plot_category_line(national_line, "day", "count", "operator")
+    line.update_layout(yaxis_title="Estimated vehicles", height=420)
     right.plotly_chart(line, width="stretch")
     bits = []
     for row in national:
@@ -606,7 +604,11 @@ def _render_all_cities(frame, cities):
     missing_note = ""
     if missing:
         missing_note = " No cited national figure for " + ", ".join(missing) + "."
-    st.caption("ESTIMATE. National figures, not a sum of the city rows. " + " ".join(bits) + missing_note)
+    st.caption(
+        "ESTIMATE. National figures, not a sum of the city rows. "
+        "One day is on file, so the line is a marker rather than a trend. "
+        + " ".join(bits) + missing_note
+    )
 
 
 pack = load_city_file(str(CITIES_PATH), file_signature(CITIES_PATH))
