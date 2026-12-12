@@ -2,7 +2,7 @@
   "schema_version": 1,
   "updated": "2026-12-12",
   "description": "Tesla Robotaxi cities with public service. est_fleet is an estimate, never a TxDMV city count. Leave est_fleet and est_fleet_min null when no public figure exists. The daily fleet collector does not write this file.",
-  "overview_note": "Do not add these figures together. Austin, Dallas, Houston, and San Antonio are Tesla's own region labels on Texas-registered VINs, and the Dallas label includes Fort Worth. Fort Worth, Florida, and the Bay Area use Robotaxi Tracker's in-service counts, which are a different kind of number. None of them is a split of the statewide TxDMV total.",
+  "overview_note": "Do not add these figures together. Austin, Dallas, Houston, and San Antonio are Tesla's own region labels on Texas-registered VINs, and the Dallas label includes Fort Worth. Of the 1,958 Texas VINs checked on Dec 11, 2026, 38 had no region and 2 were labeled Merritt Island, so they are not listed as a city. Fort Worth, Florida, and the Bay Area use Robotaxi Tracker's in-service counts, which are a different kind of number. None of them is a split of the statewide TxDMV total.",
   "not_operating": [
     {
       "city": "Las Vegas",
