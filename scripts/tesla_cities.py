@@ -12,7 +12,12 @@ from service_areas import feature_collection
 
 ROOT = Path(__file__).resolve().parent.parent
 PATH = ROOT / "data" / "tesla_cities.json"
-PHOTOS_PATH = ROOT / "assets" / "vehicles" / "credits.json"
+HISTORY_PATH = ROOT / "data" / "tesla_city_history.csv"
+ALL_CITIES = "All cities"
+HISTORY_COLUMNS = (
+    "date", "city", "est_fleet", "cybercab", "model_y",
+    "source_name", "source_url", "quality",
+)
 
 STATUS_LABELS = {
     "driverless": "Driverless",
@@ -271,34 +276,49 @@ def area_record(document, key):
     return None
 
 
-def load_photos(path=PHOTOS_PATH):
+def normalize_city_selection(picks, previous=None):
+    """Multi-select rules. All cities is exclusive. An empty pick means all cities."""
+    picks = [str(item).strip() for item in (picks or []) if str(item).strip()]
+    previous = [str(item).strip() for item in (previous or []) if str(item).strip()]
+    if not picks:
+        return [ALL_CITIES]
+    if ALL_CITIES in picks and ALL_CITIES not in previous:
+        return [ALL_CITIES]
+    if ALL_CITIES in picks:
+        rest = [item for item in picks if item != ALL_CITIES]
+        return rest or [ALL_CITIES]
+    return picks
+
+
+def load_city_history(path=HISTORY_PATH):
+    """Per-city estimate rows. A missing file or a blank fleet cell stays blank."""
     path = Path(path)
     if not path.exists():
         return []
+    import csv
+    rows = []
     try:
-        document = json.loads(path.read_text())
-    except (OSError, json.JSONDecodeError):
+        handle = path.open(newline="", encoding="utf-8")
+    except OSError:
         return []
-    raw_photos = document.get("photos") if isinstance(document, dict) else None
-    photos = []
-    folder = path.parent
-    for raw in raw_photos or []:
-        if not isinstance(raw, dict):
-            continue
-        file_name = _text(raw.get("file"))
-        if not file_name or "/" in file_name or "\\" in file_name or file_name.startswith("."):
-            continue
-        image = folder / file_name
-        if not image.is_file():
-            continue
-        photos.append({
-            "path": str(image),
-            "vehicle": _text(raw.get("vehicle")) or file_name,
-            "caption": _text(raw.get("caption")),
-            "author": _text(raw.get("author")),
-            "license": _text(raw.get("license")),
-            "license_url": _http_url(raw.get("license_url")),
-            "source_url": _http_url(raw.get("source_url")),
-            "changes": _text(raw.get("changes")),
-        })
-    return photos
+    with handle:
+        reader = csv.DictReader(handle)
+        for raw in reader:
+            if not isinstance(raw, dict):
+                continue
+            city = _text(raw.get("city"))
+            date = _text(raw.get("date"))
+            if not city or not date:
+                continue
+            rows.append({
+                "date": date,
+                "city": city,
+                "est_fleet": _whole_number(raw.get("est_fleet")),
+                "cybercab": _whole_number(raw.get("cybercab")),
+                "model_y": _whole_number(raw.get("model_y")),
+                "source_name": _text(raw.get("source_name")),
+                "source_url": _http_url(raw.get("source_url")),
+                "quality": _text(raw.get("quality")),
+            })
+    rows.sort(key=lambda row: (row["date"], row["city"].lower()))
+    return rows

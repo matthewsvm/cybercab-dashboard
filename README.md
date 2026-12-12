@@ -4,7 +4,8 @@ Streamlit app charting Tesla (Model Y + Cybercab) and other robotaxi operators' 
 
 - `app.py` – Streamlit app (entry point)
 - `data/history.csv` – Texas fleet history. `quality` is `exact` (VIN census matched the fleet size, or fsddb published usable model names), `partial` (VIN census matched the fleet size and some VINs did not decode), `carried_forward` (no usable names and the operator total was unchanged), or `approximate` (early tracker totals)
-- `data/tesla_cities.json` – Tesla Robotaxi cities, status, launch date, service area, and a per-city fleet estimate. Not a TxDMV count. See below.
+- `data/tesla_cities.json` – Tesla Robotaxi cities, status, launch date, service area, and the current per-city fleet estimate. Not a TxDMV count. See below.
+- `data/tesla_city_history.csv` – one row per city per day for those estimates. The city picker charts this file. See below.
 - `scripts/collect.py` – daily job: fsddb totals, TxMCCS VIN pages, then cached map and California files
 - `scripts/vin_models.py` – VIN prefix table and the one-source model choice
 - `data/service-areas.json` – city boundaries, cached. Not a fleet count
@@ -36,7 +37,7 @@ The same fallback runs in `app.py` `load()`. California rows and map polygons ne
 
 ## Tesla cities
 
-`data/tesla_cities.json` is the city picker at the top of the app. It is separate from `history.csv`. The Texas charts stay the statewide TxDMV / fsddb series. The collector in `scripts/collect.py` does not write the city file, and the daily workflow does not regenerate it.
+`data/tesla_cities.json` is the city picker at the top of the app. It is separate from `history.csv`. **All cities** (or an empty selection) keeps the statewide TxDMV / fsddb charts. Choosing one or more cities switches those charts to the per-city estimates in `data/tesla_city_history.csv`. The collector in `scripts/collect.py` does not write either city file, and the daily workflow does not regenerate them.
 
 Per-city fleet counts are estimates. TxDMV registers Tesla Robotaxi as one statewide operator. If you cannot find a public figure for a city, set both `est_fleet` and `est_fleet_min` to `null`. The app then shows "no public estimate". Do not invent a number, and do not split the Texas total across cities yourself.
 
@@ -47,13 +48,45 @@ Per-city fleet counts are estimates. TxDMV registers Tesla Robotaxi as one state
 3. Set `updated` to the day you edited the file.
 4. For a point estimate, set `est_fleet` to a whole number and leave `est_fleet_min` null. For a published floor such as "15+", leave `est_fleet` null and set `est_fleet_min`.
 5. Always set `est_source_name`, `est_source_url`, and `est_as_of` (`YYYY-MM-DD`) when either number is set. Say what was counted in `est_label` and `notes` (registered VINs assigned to a region, in-service tracker count, and so on).
-6. Commit the file. A research pass can do this just before the daily fleet snapshot. The snapshot job will not overwrite it.
+6. Append that day's row for every operating city to `data/tesla_city_history.csv`. Do not edit or delete older rows.
+7. Commit both files. A research pass can do this just before the daily fleet snapshot. The snapshot job will not overwrite them.
+
+The header cartoons are `assets/vehicles/cybercab-cartoon.png` and `assets/vehicles/model-y-cartoon.png`. They were drawn for this app. The white backdrop is removed so the drawings sit on the page background. They do not need a photo credit.
 
 The app sorts cities by `launch_date`, then name. It ignores unknown fields. A missing file, broken JSON, or a city with no `city` name is skipped instead of crashing. A non-number in `est_fleet` is treated as missing.
 
 `service_area_key` must match an `areas[].key` in `data/service-areas.json` (Tesla keys look like `tesla:austin`), or be `""`. Do not paste a guessed polygon. Square mileage is optional and, unless the note says Tesla published it, is a third-party measurement of Tesla's map. Keep `service_area_sq_mi_source_name`, `service_area_sq_mi_source_url`, and `service_area_sq_mi_as_of`.
 
-Vehicle photos live in `assets/vehicles/` with `credits.json`. They are Wikimedia Commons files under a Creative Commons license. The app shows the photographer, license, and file page under each image. Do not hotlink Tesla's site or commit an unlicensed press photo.
+### Per-city history the morning updater writes
+
+`data/tesla_city_history.csv` is the only file the fleet-over-time and fleet-comparison charts read when a city is selected. Append one row per operating city. Leave earlier rows unchanged.
+
+Header, in this order:
+
+```
+date,city,est_fleet,cybercab,model_y,source_name,source_url,quality
+```
+
+| Column | What to write |
+| --- | --- |
+| `date` | The morning of the update, `YYYY-MM-DD`. This is the chart's x-axis. History on file starts `2026-12-12`. Do not backfill earlier days. |
+| `city` | The `city` value from `data/tesla_cities.json`, such as `Austin` or `Bay Area`. Not `Austin, TX`. |
+| `est_fleet` | Whole number, or empty when no public figure exists. For a published floor such as `15+`, put the floor here and set `quality` to `floor`. |
+| `cybercab` | Whole number only when that source splits Cybercab out. Empty when it does not. `0` is a real zero. |
+| `model_y` | Same rule as `cybercab`. |
+| `source_name` | Short name of the public source. |
+| `source_url` | `https://` link for that figure. |
+| `quality` | `region_assignment`, `in_service`, `supervised`, or `floor`. `floor` means `est_fleet` is a lower bound, shown as "at least N". |
+
+The first row already in the file, which a later morning copies in shape:
+
+```
+2026-12-12,Austin,1097,899,198,Robotaxi Tracker Tesla vehicle-info file,https://robotaxitracker.com/data/tesla-robotaxi-fleet.json,region_assignment
+```
+
+On the same morning, update that city's `est_fleet`, `est_fleet_min`, `est_label`, `est_source_name`, `est_source_url`, `est_as_of`, and `notes` in `data/tesla_cities.json`, and set `updated`. The city card reads the JSON. The charts read the CSV. A city with `quality` `floor` keeps `est_fleet` null and `est_fleet_min` set in the JSON, while the CSV stores the floor in `est_fleet`.
+
+Do not add the city rows together. Dallas's `region_assignment` count includes Fort Worth. Fort Worth's own row is a separate `in_service` count.
 
 ### Fields
 
