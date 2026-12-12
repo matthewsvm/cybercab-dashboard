@@ -13,6 +13,8 @@ from service_areas import feature_collection
 ROOT = Path(__file__).resolve().parent.parent
 PATH = ROOT / "data" / "tesla_cities.json"
 HISTORY_PATH = ROOT / "data" / "tesla_city_history.csv"
+OPERATOR_PATH = ROOT / "data" / "city_operator_estimates.csv"
+OTHER_OPERATORS = ("Waymo", "Zoox", "Avride", "Nuro", "May Mobility")
 ALL_CITIES = "All cities"
 HISTORY_COLUMNS = (
     "date", "city", "est_fleet", "cybercab", "model_y",
@@ -322,3 +324,117 @@ def load_city_history(path=HISTORY_PATH):
             })
     rows.sort(key=lambda row: (row["date"], row["city"].lower()))
     return rows
+
+
+def load_operator_estimates(path=OPERATOR_PATH):
+    """Cited per-city figures for operators other than Tesla. Tesla stays in the city history file."""
+    path = Path(path)
+    if not path.exists():
+        return []
+    import csv
+    rows = []
+    try:
+        handle = path.open(newline="", encoding="utf-8")
+    except OSError:
+        return []
+    with handle:
+        reader = csv.DictReader(handle)
+        for raw in reader:
+            if not isinstance(raw, dict):
+                continue
+            city = _text(raw.get("city"))
+            operator = _text(raw.get("operator"))
+            date = _text(raw.get("date"))
+            if not city or not operator or not date:
+                continue
+            rows.append({
+                "date": date,
+                "city": city,
+                "operator": operator,
+                "est_fleet": _whole_number(raw.get("est_fleet")),
+                "source_name": _text(raw.get("source_name")),
+                "source_url": _http_url(raw.get("source_url")),
+                "as_of": _text(raw.get("as_of")),
+                "quality": _text(raw.get("quality")),
+                "notes": _text(raw.get("notes")),
+            })
+    rows.sort(key=lambda row: (row["date"], row["city"].lower(), row["operator"].lower()))
+    return rows
+
+
+def latest_by_city(rows):
+    latest = {}
+    for row in rows:
+        current = latest.get(row["city"])
+        if current is None or row["date"] >= current["date"]:
+            latest[row["city"]] = row
+    return latest
+
+
+def selection_totals(cities, history_rows):
+    """Sum the latest Tesla estimate for the chosen cities.
+
+    Dallas's region assignment already includes Fort Worth, so Fort Worth is left
+    out of that sum. A floor anywhere in the sum makes the total a lower bound.
+    Cybercab and Model Y are summed only when every included city publishes that split.
+    """
+    latest = latest_by_city(history_rows)
+    dallas = latest.get("Dallas")
+    dallas_included = any(city["city"] == "Dallas" for city in cities) and (
+        dallas is not None and dallas.get("quality") == "region_assignment"
+    )
+    included = []
+    excluded = []
+    for city in cities:
+        if city["city"] == "Fort Worth" and dallas_included:
+            excluded.append("Fort Worth")
+            continue
+        included.append(city)
+    total = 0
+    have_total = False
+    is_floor = False
+    cybercab = 0
+    model_y = 0
+    cyber_complete = bool(included)
+    model_complete = bool(included)
+    for city in included:
+        row = latest.get(city["city"])
+        if row is None or row["est_fleet"] is None:
+            cyber_complete = False
+            model_complete = False
+            continue
+        have_total = True
+        total += row["est_fleet"]
+        if row["quality"] == "floor":
+            is_floor = True
+        if row["cybercab"] is None:
+            cyber_complete = False
+        else:
+            cybercab += row["cybercab"]
+        if row["model_y"] is None:
+            model_complete = False
+        else:
+            model_y += row["model_y"]
+    return {
+        "total": total if have_total else None,
+        "is_floor": is_floor,
+        "cybercab": cybercab if cyber_complete else None,
+        "model_y": model_y if model_complete else None,
+        "excluded": excluded,
+        "included": [city["city"] for city in included],
+    }
+
+
+def format_estimate_number(value, is_floor=False):
+    if value is None:
+        return "no public estimate"
+    text = f"{int(value):,}"
+    if is_floor:
+        return f"at least {text}"
+    return text
+
+
+def format_split_number(value):
+    if value is None:
+        return "not split"
+    return f"{int(value):,}"

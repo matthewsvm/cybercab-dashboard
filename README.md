@@ -5,7 +5,8 @@ Streamlit app charting Tesla (Model Y + Cybercab) and other robotaxi operators' 
 - `app.py` – Streamlit app (entry point)
 - `data/history.csv` – Texas fleet history. `quality` is `exact` (VIN census matched the fleet size, or fsddb published usable model names), `partial` (VIN census matched the fleet size and some VINs did not decode), `carried_forward` (no usable names and the operator total was unchanged), or `approximate` (early tracker totals)
 - `data/tesla_cities.json` – Tesla Robotaxi cities, status, launch date, service area, and the current per-city fleet estimate. Not a TxDMV count. See below.
-- `data/tesla_city_history.csv` – one row per city per day for those estimates. The city picker charts this file. See below.
+- `data/tesla_city_history.csv` – one row per city per day for Tesla's estimates. The city picker charts this file. See below.
+- `data/city_operator_estimates.csv` – cited per-city figures for other operators. Empty for a city means that operator is left off the comparison. See below.
 - `scripts/collect.py` – daily job: fsddb totals, TxMCCS VIN pages, then cached map and California files
 - `scripts/vin_models.py` – VIN prefix table and the one-source model choice
 - `data/service-areas.json` – city boundaries, cached. Not a fleet count
@@ -87,6 +88,36 @@ The first row already in the file, which a later morning copies in shape:
 On the same morning, update that city's `est_fleet`, `est_fleet_min`, `est_label`, `est_source_name`, `est_source_url`, `est_as_of`, and `notes` in `data/tesla_cities.json`, and set `updated`. The city card reads the JSON. The charts read the CSV. A city with `quality` `floor` keeps `est_fleet` null and `est_fleet_min` set in the JSON, while the CSV stores the floor in `est_fleet`.
 
 Do not add the city rows together. Dallas's `region_assignment` count includes Fort Worth. Fort Worth's own row is a separate `in_service` count.
+
+### Other operators, per city
+
+`data/city_operator_estimates.csv` is what the operator comparison reads after a city is picked. Tesla is not in this file. It comes from `tesla_city_history.csv`. If a city has no row here, the chart shows Tesla alone and says there is no public per-city count for the other operators.
+
+Append one row per operator per city when you find a cited figure. Do not invent a number, and do not copy a statewide TxDMV total into a city.
+
+```
+date,city,operator,est_fleet,source_name,source_url,as_of,quality,notes
+```
+
+| Column | What to write |
+| --- | --- |
+| `date` | The morning of the update, `YYYY-MM-DD`. |
+| `city` | Same `city` string as in `tesla_cities.json`. |
+| `operator` | `Waymo`, `Zoox`, `Avride`, `Nuro`, or `May Mobility`. |
+| `est_fleet` | Whole number from that source. |
+| `source_name` | Short name of the public source. |
+| `source_url` | `https://` link. |
+| `as_of` | The day the source's figure was current, `YYYY-MM-DD`. |
+| `quality` | `in_service`, `company`, or `floor`. |
+| `notes` | What was counted. Quote the field if it contains a comma. |
+
+A row already in the file:
+
+```
+2026-12-12,Austin,Waymo,288,Robotaxi Tracker,https://robotaxitracker.com/cities/austin,2026-12-12,in_service,Tracker minimum: vehicles seen on the road.
+```
+
+Leave Fort Worth with no other-operator rows until a source publishes one. The app then shows Tesla only.
 
 ### Fields
 
