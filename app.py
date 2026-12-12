@@ -25,8 +25,7 @@ from tesla_cities import PATH as CITIES_PATH
 from tesla_cities import (
     area_record, count_kind, estimate_text, format_date, format_estimate_number,
     format_split_number, format_sq_mi, load_cities, load_city_history,
-    load_operator_estimates, polygon_is_older, selection_totals, status_label,
-    tesla_features,
+    load_operator_estimates,     polygon_is_older, selection_totals, status_label,
 )
 
 HISTORY_PATH = ROOT / "data" / "history.csv"
@@ -41,10 +40,13 @@ PALETTE = [RED, "#F2F2F2", "#4DA3FF", "#F5A623", "#7ED957", "#B388FF"]
 
 pio.templates["cybercab_dark"] = go.layout.Template(layout=dict(
     paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-    font=dict(color=TEXT), colorway=PALETTE,
-    xaxis=dict(showgrid=False, zeroline=False, linecolor="#2A2A30", tickcolor=MUTED),
-    yaxis=dict(showgrid=False, zeroline=False, linecolor="#2A2A30", tickcolor=MUTED),
-    legend=dict(font=dict(color=TEXT)),
+    font=dict(color=TEXT, size=16), colorway=PALETTE,
+    xaxis=dict(showgrid=False, zeroline=False, linecolor="#2A2A30", tickcolor=MUTED,
+               tickfont=dict(size=15, color=MUTED), title_font=dict(size=16, color=TEXT)),
+    yaxis=dict(showgrid=False, zeroline=False, linecolor="#2A2A30", tickcolor=MUTED,
+               tickfont=dict(size=15, color=MUTED), title_font=dict(size=16, color=TEXT)),
+    legend=dict(font=dict(color=TEXT, size=16)),
+    annotationdefaults=dict(font=dict(size=14, color=MUTED)),
 ))
 pio.templates.default = "cybercab_dark"
 
@@ -63,7 +65,7 @@ h1, h2, h3 {{letter-spacing:-.01em;}}
 .cc-thumbs {{display:flex; gap:14px; flex:0 0 auto; margin-left:auto;}}
 .cc-thumb {{width:110px; text-align:center;}}
 .cc-thumb img {{width:110px; height:auto; display:block; background:transparent;}}
-.cc-thumb span {{display:block; color:{MUTED}; font-size:.78rem; margin-top:2px;}}
+.cc-thumb span {{display:block; color:{MUTED}; font-size:1rem; margin-top:2px;}}
 @media (max-width: 700px) {{
   .cc-header {{flex-direction:column;}}
   .cc-thumbs {{align-self:flex-end;}}
@@ -71,13 +73,7 @@ h1, h2, h3 {{letter-spacing:-.01em;}}
   .cc-thumb img {{width:88px;}}
 }}
 .cc-est {{display:inline-block; background:#3a2a10; color:#F5A623; font-weight:700;
-  letter-spacing:.08em; font-size:.75rem; padding:2px 8px; border-radius:999px;}}
-.cc-facts {{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px; margin:8px 0 12px;}}
-.cc-fact {{background:{CARD}; border:1px solid #26262C; border-left:4px solid {RED};
-  border-radius:12px; padding:14px 16px; min-width:0;}}
-.cc-fact-label {{color:{MUTED}; font-size:.78rem; text-transform:uppercase; letter-spacing:.06em; margin-bottom:6px;}}
-.cc-fact-value {{color:{TEXT}; font-size:1.35rem; font-weight:700; line-height:1.25; overflow-wrap:anywhere;}}
-@media (max-width: 800px) {{ .cc-facts {{grid-template-columns:1fr 1fr;}} }}
+  letter-spacing:.08em; font-size:1rem; padding:4px 10px; border-radius:999px;}}
 </style>
 """)
 
@@ -166,47 +162,16 @@ def _city_choice_label(city):
         return f"{city['city']}, {city['state']}"
     return city["city"]
 
-def _fact_cards(items):
-    cards = []
-    for label, value in items:
-        cards.append(
-            '<div class="cc-fact">'
-            f'<div class="cc-fact-label">{html.escape(label)}</div>'
-            f'<div class="cc-fact-value">{html.escape(value)}</div>'
-            "</div>"
-        )
-    st.html('<div class="cc-facts">' + "".join(cards) + "</div>")
+def _metric_row(items):
+    columns = st.columns(len(items))
+    for column, (label, value) in zip(columns, items):
+        column.metric(label, value)
 
 def _texas_tesla_total(frame):
     latest = frame["date"].max()
     last = frame[frame["date"] == latest]
     totals = last.groupby("operator")["operator_total"].first()
     return int(totals.get("Tesla Robotaxi", 0)), latest
-
-def _draw_tesla_map(geojson, rows, zoom, center, height):
-    if not rows:
-        return False
-    frame = pd.DataFrame(rows)
-    map_args = dict(
-        geojson=geojson, locations="key", featureidkey="properties.key", color="provider",
-        hover_name="city", hover_data={"provider": False, "key": False, "test_region": False},
-        color_discrete_map={"Tesla": RED}, opacity=0.62,
-    )
-    if center:
-        map_args["center"] = center
-        map_args["zoom"] = zoom
-    try:
-        if hasattr(px, "choropleth_map"):
-            fig = px.choropleth_map(frame, map_style="carto-darkmatter", **map_args)
-        else:
-            fig = px.choropleth_mapbox(frame, mapbox_style="carto-darkmatter", **map_args)
-        fig.update_layout(margin=dict(l=0, r=0, t=0, b=0), height=height, legend_title=None,
-                          paper_bgcolor="rgba(0,0,0,0)")
-        st.plotly_chart(fig, width="stretch")
-        return True
-    except Exception as exc:
-        st.info(f"City map could not be drawn ({exc}).")
-        return False
 
 def _render_city_detail(city, areas_doc):
     place = _city_choice_label(city)
@@ -215,7 +180,7 @@ def _render_city_detail(city, areas_doc):
         st.caption(city["status_detail"])
     launched = format_date(city["launch_date"]) or "Not published"
     area_text = format_sq_mi(city["service_area_sq_mi"]) or "Not published"
-    _fact_cards([
+    _metric_row([
         ("Status", status_label(city)),
         ("Launched", launched),
         ("Service area", area_text),
@@ -234,32 +199,16 @@ def _render_city_detail(city, areas_doc):
         st.caption("No public area size is on file.")
     if city["service_area_note"]:
         st.caption(city["service_area_note"])
-    key = city["service_area_key"]
-    geojson, rows = tesla_features(areas_doc, [key] if key else [])
-    if rows:
-        zoom, center = 9, None
-        record = area_record(areas_doc, key) or {}
-        try:
-            if record.get("centerLat") is not None and record.get("centerLng") is not None:
-                center = {"lat": float(record["centerLat"]), "lon": float(record["centerLng"])}
-                zoom = float(record.get("defaultZoom") or 9)
-        except (TypeError, ValueError):
-            center = None
-        _draw_tesla_map(geojson, rows, zoom, center, 460)
+    if not city["service_area_key"]:
+        st.caption("No public polygon is in the cached service-area file for this city.")
+    elif polygon_is_older(city):
         polygon_source = _dated_source(
             city["service_area_source_name"], city["service_area_source_url"], city["service_area_as_of"],
         )
-        if polygon_is_older(city):
-            st.caption(
-                f"Polygon: {polygon_source}. It is older than the area measurement above, "
-                "so later expansions are not drawn. The shape is not a vehicle count."
-            )
-        elif polygon_source:
-            st.caption(f"Polygon: {polygon_source}. The shape is not a vehicle count.")
-    elif key:
-        st.caption(f"No polygon for `{key}` is in the cached service-area file.")
-    else:
-        st.caption("No public polygon is in the cached service-area file for this city.")
+        st.caption(
+            f"The map below uses the cached boundary ({polygon_source}). "
+            "It is older than the area measurement above, so later expansions are not drawn."
+        )
     if city["notes"]:
         with st.expander("Estimate notes and sources"):
             st.markdown(city["notes"])
@@ -285,15 +234,6 @@ def _render_city_overview(pack, areas_doc, cities=None, show_context=True):
     st.caption("Every fleet figure in this table is an estimate. A blank would say \"no public estimate\".")
     if not show_context:
         return
-    geojson, map_rows = tesla_features(areas_doc)
-    if map_rows:
-        _draw_tesla_map(geojson, map_rows, 3.1, {"lat": 36.2, "lon": -96.5}, 480)
-        missing = [_city_choice_label(city) for city in cities if not city["service_area_key"]]
-        caption = ("Tesla polygons from the cached Robotaxi-Tracker file. "
-                   "Shapes are service boundaries, not vehicle counts.")
-        if missing:
-            caption += " No polygon is on file for " + ", ".join(missing) + "."
-        st.caption(caption)
     if pack["not_operating"]:
         names = ", ".join(
             f"{item['city']}, {item['state']}" if item["state"] else item["city"]
@@ -304,18 +244,30 @@ def _render_city_overview(pack, areas_doc, cities=None, show_context=True):
         extra = f" Source: {linked}." if linked else ""
         st.caption(f"Named, not operating, and not in the picker: {names}.{extra}")
 
+TEXAS_OFFICIAL = "Texas (official TxDMV)"
+
 def _city_picker(pack):
-    """Empty selection is All cities: the statewide Texas registry."""
-    labels = [_city_choice_label(city) for city in pack["cities"]]
+    """Empty selection is every Tesla city. Texas official is the statewide registry."""
+    labels = [TEXAS_OFFICIAL] + [_city_choice_label(city) for city in pack["cities"]]
     by_label = {_city_choice_label(city): city for city in pack["cities"]}
     picks = st.multiselect(
         "Cities",
         labels,
         key="city_filter",
         placeholder="All cities",
-        help="Leave empty for all cities, the statewide Texas registry. Pick one or more cities to chart estimates.",
+        help="All cities sums the latest per-city Tesla estimates. "
+             "Texas (official TxDMV) is the statewide registry, with its longer history.",
     )
-    return [by_label[label] for label in picks if label in by_label]
+    st.caption(
+        "All cities is every Tesla Robotaxi city, from the estimate file. "
+        "It is not the Texas registry. Choose Texas (official TxDMV) for the statewide registration counts."
+    )
+    if TEXAS_OFFICIAL in picks:
+        return "texas", []
+    selected = [by_label[label] for label in picks if label in by_label]
+    if not selected:
+        return "all", list(pack["cities"])
+    return "cities", selected
 
 def _render_city_section(frame, pack, areas_doc, selected):
     st.subheader("Tesla Robotaxi cities")
@@ -369,6 +321,20 @@ def _history_frame():
         ])
     frame["date"] = pd.to_datetime(frame["date"])
     return frame
+
+def _split_label(name, partial):
+    if partial:
+        return f"{name}, partly split"
+    return name
+
+
+def _total_metric(totals):
+    if totals["total"] is None:
+        return ("Tesla total", "no public estimate")
+    if totals["is_floor"]:
+        return ("Tesla total, at least", f"{totals['total']:,}")
+    return ("Tesla total", f"{totals['total']:,}")
+
 
 def _selection_title(cities):
     names = [city["city"] for city in cities]
@@ -472,10 +438,10 @@ def _render_selected_fleet(cities):
     others = _operator_rows()
     totals = selection_totals(cities, history)
     st.subheader(title)
-    _fact_cards([
-        ("Tesla total", format_estimate_number(totals["total"], totals["is_floor"])),
-        ("Cybercab", format_split_number(totals["cybercab"])),
-        ("Model Y", format_split_number(totals["model_y"])),
+    _metric_row([
+        _total_metric(totals),
+        (_split_label("Cybercab", totals["cybercab_partial"]), format_split_number(totals["cybercab"])),
+        (_split_label("Model Y", totals["model_y_partial"]), format_split_number(totals["model_y"])),
         ("Status", status_label(cities[0])) if len(cities) == 1 else ("Cities", str(len(cities))),
     ])
     st.html('<span class="cc-est">ESTIMATE</span>')
@@ -546,10 +512,107 @@ def _render_selected_fleet(cities):
     st.caption("ESTIMATE. " + " ".join(other_bits) + " " + _missing_operator_note(cities, others))
 
 
+def _render_all_cities(frame, cities):
+    history = _history_rows()
+    national = [row for row in _operator_rows() if row["city"] == "All" and row["est_fleet"] is not None]
+    totals = selection_totals(cities, history)
+    st.subheader("All cities estimated fleet")
+    _metric_row([
+        _total_metric(totals),
+        (_split_label("Cybercab", totals["cybercab_partial"]), format_split_number(totals["cybercab"])),
+        (_split_label("Model Y", totals["model_y_partial"]), format_split_number(totals["model_y"])),
+        ("Cities", str(len(cities))),
+    ])
+    st.html('<span class="cc-est">ESTIMATE</span>')
+    st.caption(
+        "Sum of the latest per-city Tesla estimates. Dallas's region count includes Fort Worth, "
+        "so Fort Worth's separate in-service count is not added. "
+        "Orlando is a published floor, so the total is a lower bound. "
+        "Cybercab and Model Y are the cities that publish a split. "
+        "The Dec 11 vehicle-info lookup covers 1,958 of the 2,295 Texas VINs registered on Dec 12, "
+        "so 337 of those VINs are not in the lookup. 38 checked VINs have no region, and 2 are labeled Merritt Island."
+    )
+    registry, registry_day = _texas_tesla_total(frame)
+    latest_rows = frame[frame["date"] == registry_day]
+    tesla_rows = latest_rows[latest_rows["operator"] == "Tesla Robotaxi"]
+    cybercab = int(tesla_rows.loc[tesla_rows["model"] == "Cybercab", "count"].sum())
+    model_y = int(tesla_rows.loc[tesla_rows["model"] == "Model Y", "count"].sum())
+    st.caption(
+        f"Official Texas registry: {registry:,} Tesla Robotaxi vehicles "
+        f"({cybercab:,} Cybercab, {model_y:,} Model Y) on {registry_day:%b %d, %Y}. "
+        "TxDMV statewide, cross-checked with fsddb. This is not the all-cities estimate."
+    )
+
+    st.subheader("Tesla fleet over time")
+    estimate_points = []
+    by_date = {}
+    for row in history:
+        by_date.setdefault(row["date"], []).append(row)
+    for date, rows in sorted(by_date.items()):
+        day = selection_totals(cities, rows)
+        if day["total"] is None:
+            continue
+        estimate_points.append({
+            "date": pd.Timestamp(date), "count": day["total"], "series": "All cities estimate",
+        })
+    registry_line = (frame[frame["operator"] == "Tesla Robotaxi"]
+                     .groupby("date", as_index=False)["operator_total"].first())
+    registry_line = registry_line.rename(columns={"operator_total": "count"})
+    registry_line["series"] = "Texas official registry"
+    trend = pd.concat([registry_line, pd.DataFrame(estimate_points)], ignore_index=True)
+    fig = px.line(trend, x="date", y="count", color="series", markers=True,
+                  color_discrete_map={"Texas official registry": RED, "All cities estimate": "#F5A623"})
+    fig.update_layout(yaxis_title="Vehicles", xaxis_title=None, legend_title=None, height=520)
+    fig.update_yaxes(showgrid=False)
+    fig.update_xaxes(showgrid=False)
+    add_events(fig, registry_day)
+    st.plotly_chart(fig, width="stretch")
+    st.caption(
+        "The registry line is official Texas registrations. "
+        "The estimate is the all-cities sum and starts with the Dec 12, 2026 history file."
+    )
+
+    st.subheader("Operator comparison")
+    bars = [{
+        "operator": "Tesla",
+        "count": totals["total"],
+        "text": format_estimate_number(totals["total"], totals["is_floor"]),
+    }]
+    for row in national:
+        bars.append({"operator": row["operator"], "count": row["est_fleet"], "text": f"{row['est_fleet']:,}"})
+    comparison = pd.DataFrame(bars).sort_values("count")
+    left, right = st.columns(2)
+    bar = px.bar(comparison, x="count", y="operator", orientation="h", text="text")
+    bar.update_layout(xaxis_title="Estimated vehicles", yaxis_title=None, height=420)
+    bar.update_traces(marker_color=RED, textfont_color=TEXT)
+    bar.update_yaxes(showgrid=False)
+    bar.update_xaxes(showgrid=False)
+    left.plotly_chart(bar, width="stretch")
+    national_line = pd.DataFrame([
+        {"date": pd.Timestamp("2026-12-12"), "count": totals["total"], "operator": "Tesla"},
+        *[{"date": pd.Timestamp(row["date"]), "count": row["est_fleet"], "operator": row["operator"]}
+          for row in national],
+    ])
+    line = px.line(national_line, x="date", y="count", color="operator", markers=True)
+    line.update_layout(yaxis_title="Estimated vehicles", xaxis_title=None, legend_title=None, height=420)
+    line.update_yaxes(showgrid=False, rangemode="tozero")
+    line.update_xaxes(showgrid=False)
+    right.plotly_chart(line, width="stretch")
+    bits = []
+    for row in national:
+        source = _dated_source(row["source_name"], row["source_url"], row["as_of"])
+        bits.append(f"{row['operator']}: {source}.")
+    missing = [name for name in OTHER_OPERATORS if name not in {row["operator"] for row in national}]
+    missing_note = ""
+    if missing:
+        missing_note = " No cited national figure for " + ", ".join(missing) + "."
+    st.caption("ESTIMATE. National figures, not a sum of the city rows. " + " ".join(bits) + missing_note)
+
+
 pack = load_city_file(str(CITIES_PATH), file_signature(CITIES_PATH))
 areas_doc = load_city_areas(str(AREAS_PATH), file_signature(AREAS_PATH))
-selected_cities = _city_picker(pack)
-if not selected_cities:
+picker_mode, selected_cities = _city_picker(pack)
+if picker_mode == "texas":
     st.subheader("Texas registered fleets")
 
     # Latest metrics
@@ -574,7 +637,7 @@ if not selected_cities:
     models = t[t["model"].isin(["Model Y", "Cybercab"])][["date", "model", "count"]].rename(columns={"model": "series"})
     ts = pd.concat([tot, models]).sort_values("date")
     fig = px.line(ts, x="date", y="count", color="series", markers=True)
-    fig.update_layout(yaxis_title="Registered vehicles", xaxis_title=None, legend_title=None)
+    fig.update_layout(yaxis_title="Registered vehicles", xaxis_title=None, legend_title=None, height=520)
     fig.update_yaxes(showgrid=False)
     fig.update_xaxes(showgrid=False)
     add_events(fig, latest_date)
@@ -611,11 +674,13 @@ if not selected_cities:
     if last["source"].astype(str).str.contains("TxMCCS VIN").any():
         st.caption("Per-model counts are VIN prefix counts from the TxDMV TxMCCS registry. "
                    "Each operator total is the fsddb fleet size, which matched that VIN census.")
+elif picker_mode == "all":
+    _render_all_cities(df, selected_cities)
 else:
     _render_selected_fleet(selected_cities)
 
 st.divider()
-_render_city_section(df, pack, areas_doc, selected_cities)
+_render_city_section(df, pack, areas_doc, selected_cities if picker_mode == "cities" else [])
 
 
 @st.cache_data(ttl=3600)
@@ -644,31 +709,64 @@ meta = load_meta(str(META_PATH), file_signature(META_PATH))
 st.divider()
 st.subheader("Service areas")
 st.caption("Cities where Waymo, Tesla, and Zoox publish a service boundary. "
-           "These shapes are context for where vehicles operate. They are not vehicle counts "
-           "and are separate from the Texas registry totals above.")
+           "These shapes are context for where vehicles operate. They are not vehicle counts.")
 areas_doc = load_areas(str(AREAS_PATH), file_signature(AREAS_PATH))
 if not areas_doc:
     st.info("Service-area file is not available yet. The daily collector stores data/service-areas.json.")
 else:
     geojson, area_rows = feature_collection(areas_doc)
-    area_frame = pd.DataFrame(area_rows)
-    map_args = dict(
-        geojson=geojson, locations="key", featureidkey="properties.key", color="provider",
-        hover_name="city", hover_data={"provider": True, "key": False, "test_region": False},
-        color_discrete_map={"Waymo": "#4DA3FF", "Tesla": RED, "Zoox": "#B388FF"},
-        opacity=0.62, zoom=3.1, center={"lat": 36.2, "lon": -96.5},
-    )
-    try:
-        if hasattr(px, "choropleth_map"):
-            area_fig = px.choropleth_map(area_frame, map_style="carto-darkmatter", **map_args)
+    map_cities = selected_cities if picker_mode == "cities" else []
+    if map_cities:
+        names = {city["city"] for city in map_cities}
+        area_rows = [row for row in area_rows if row["city"] in names]
+        keys = {row["key"] for row in area_rows}
+        geojson = {
+            "type": "FeatureCollection",
+            "features": [feature for feature in geojson["features"] if feature["properties"]["key"] in keys],
+        }
+    if not area_rows:
+        chosen = ", ".join(city["city"] for city in map_cities) or "this selection"
+        st.info(f"No polygon is in the cached service-area file for {chosen}.")
+        area_frame = pd.DataFrame(columns=["city", "provider", "key"])
+    else:
+        area_frame = pd.DataFrame(area_rows)
+        if map_cities and len(map_cities) == 1:
+            record = area_record(areas_doc, map_cities[0].get("service_area_key")) or {}
+            if not record:
+                matches = [area for area in areas_doc.get("areas") or [] if area.get("name") == map_cities[0]["city"]]
+                record = matches[0] if matches else {}
+            center = {"lat": float(record.get("centerLat") or 36.2), "lon": float(record.get("centerLng") or -96.5)}
+            zoom = float(record.get("defaultZoom") or 8)
+        elif map_cities:
+            matched = [area for area in areas_doc.get("areas") or [] if area.get("name") in {c["city"] for c in map_cities} and area.get("centerLat")]
+            if matched:
+                center = {
+                    "lat": sum(float(area["centerLat"]) for area in matched) / len(matched),
+                    "lon": sum(float(area["centerLng"]) for area in matched) / len(matched),
+                }
+            else:
+                center = {"lat": 36.2, "lon": -96.5}
+            zoom = 4
         else:
-            area_fig = px.choropleth_mapbox(area_frame, mapbox_style="carto-darkmatter", **map_args)
-        area_fig.update_layout(margin=dict(l=0, r=0, t=0, b=0), height=560, legend_title=None,
-                               paper_bgcolor="rgba(0,0,0,0)")
-        st.plotly_chart(area_fig, width="stretch")
-    except Exception as exc:
-        st.info(f"Service-area map could not be drawn ({exc}).")
-    st.dataframe(area_frame[["city", "provider"]], hide_index=True)
+            center = {"lat": 36.2, "lon": -96.5}
+            zoom = 3.1
+        map_args = dict(
+            geojson=geojson, locations="key", featureidkey="properties.key", color="provider",
+            hover_name="city", hover_data={"provider": True, "key": False, "test_region": False},
+            color_discrete_map={"Waymo": "#4DA3FF", "Tesla": RED, "Zoox": "#B388FF"},
+            opacity=0.62, zoom=zoom, center=center,
+        )
+        try:
+            if hasattr(px, "choropleth_map"):
+                area_fig = px.choropleth_map(area_frame, map_style="carto-darkmatter", **map_args)
+            else:
+                area_fig = px.choropleth_mapbox(area_frame, mapbox_style="carto-darkmatter", **map_args)
+            area_fig.update_layout(margin=dict(l=0, r=0, t=0, b=0), height=560, legend_title=None,
+                                   paper_bgcolor="rgba(0,0,0,0)")
+            st.plotly_chart(area_fig, width="stretch")
+        except Exception as exc:
+            st.info(f"Service-area map could not be drawn ({exc}).")
+        st.dataframe(area_frame[["city", "provider"]], hide_index=True)
     areas_meta = meta.get("service_areas") or {}
     stamped = areas_meta.get("generated_at") or generated_at(areas_doc) or "unknown"
     fetched = areas_meta.get("fetched_at") or "not recorded"

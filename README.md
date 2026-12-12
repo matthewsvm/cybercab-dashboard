@@ -38,7 +38,7 @@ The same fallback runs in `app.py` `load()`. California rows and map polygons ne
 
 ## Tesla cities
 
-`data/tesla_cities.json` is the city picker at the top of the app. It is separate from `history.csv`. **All cities** (or an empty selection) keeps the statewide TxDMV / fsddb charts. Choosing one or more cities switches those charts to the per-city estimates in `data/tesla_city_history.csv`. The collector in `scripts/collect.py` does not write either city file, and the daily workflow does not regenerate them.
+The city picker defaults to **All cities**: the sum of the latest per-city Tesla estimates, not the Texas registry. **Texas (official TxDMV)** in the picker is the statewide registration series. `data/tesla_cities.json` is the city table. It is separate from `history.csv`. **All cities** (or an empty selection) keeps the statewide TxDMV / fsddb charts. Choosing one or more cities switches those charts to the per-city estimates in `data/tesla_city_history.csv`. The collector in `scripts/collect.py` does not write either city file, and the daily workflow does not regenerate them.
 
 Per-city fleet counts are estimates. TxDMV registers Tesla Robotaxi as one statewide operator. If you cannot find a public figure for a city, set both `est_fleet` and `est_fleet_min` to `null`. The app then shows "no public estimate". Do not invent a number, and do not split the Texas total across cities yourself.
 
@@ -102,7 +102,7 @@ date,city,operator,est_fleet,source_name,source_url,as_of,quality,notes
 | Column | What to write |
 | --- | --- |
 | `date` | The morning of the update, `YYYY-MM-DD`. |
-| `city` | Same `city` string as in `tesla_cities.json`. |
+| `city` | Same `city` string as in `tesla_cities.json`, or `All` for one cited national figure. The All cities comparison uses `All` rows instead of adding the city rows. |
 | `operator` | `Waymo`, `Zoox`, `Avride`, `Nuro`, or `May Mobility`. |
 | `est_fleet` | Whole number from that source. |
 | `source_name` | Short name of the public source. |
