@@ -5,13 +5,16 @@ import unittest
 from pathlib import Path
 
 from tesla_cities import (
+    ALL_CITIES,
+    HISTORY_PATH,
     PATH,
     count_kind,
     estimate_text,
     has_estimate,
     load_cities,
-    load_photos,
+    load_city_history,
     normalize,
+    normalize_city_selection,
     polygon_is_older,
 )
 
@@ -108,16 +111,45 @@ class TeslaCityTests(unittest.TestCase):
         self.assertNotIn("researcher_note", city)
         self.assertEqual(loaded["updated"], "2026-12-12")
 
-    def test_vehicle_photos_carry_a_commons_credit(self):
-        photos = load_photos()
-        self.assertEqual([photo["vehicle"] for photo in photos], ["Cybercab", "Model Y"])
-        for photo in photos:
-            self.assertTrue(Path(photo["path"]).is_file())
-            self.assertIn("CC BY", photo["license"])
-            self.assertTrue(photo["license_url"].startswith("https://creativecommons.org/"))
-            self.assertIn("commons.wikimedia.org", photo["source_url"])
-            self.assertTrue(photo["author"])
-            self.assertTrue(photo["changes"])
+    def test_city_history_starts_on_dec_12_without_backfill(self):
+        rows = load_city_history(HISTORY_PATH)
+        self.assertEqual({row["date"] for row in rows}, {"2026-12-12"})
+        by_city = {row["city"]: row for row in rows}
+        self.assertEqual(set(by_city), {
+            "Austin", "Bay Area", "Dallas", "Fort Worth", "Houston",
+            "Miami", "Orlando", "San Antonio", "Tampa",
+        })
+        self.assertEqual(by_city["Austin"]["est_fleet"], 1097)
+        self.assertEqual(by_city["Austin"]["cybercab"], 899)
+        self.assertEqual(by_city["Austin"]["model_y"], 198)
+        self.assertEqual(by_city["Houston"]["cybercab"], 0)
+        self.assertEqual(by_city["Houston"]["model_y"], 178)
+        self.assertIsNone(by_city["Miami"]["cybercab"])
+        self.assertIsNone(by_city["Miami"]["model_y"])
+        self.assertEqual(by_city["Orlando"]["est_fleet"], 15)
+        self.assertEqual(by_city["Orlando"]["quality"], "floor")
+        self.assertTrue(by_city["Austin"]["source_url"].startswith("https://"))
+        vehicles = ROOT_VEHICLES = Path(__file__).resolve().parent.parent / "assets" / "vehicles"
+        self.assertTrue((vehicles / "cybercab-cartoon.png").is_file())
+        self.assertTrue((vehicles / "model-y-cartoon.png").is_file())
+        self.assertFalse((vehicles / "credits.json").exists())
+        self.assertFalse((vehicles / "cybercab.jpg").exists())
+        self.assertFalse((vehicles / "model-y.jpg").exists())
+
+    def test_all_cities_selection_is_exclusive(self):
+        self.assertEqual(normalize_city_selection([], [ALL_CITIES]), [ALL_CITIES])
+        self.assertEqual(
+            normalize_city_selection([ALL_CITIES, "Austin, TX"], [ALL_CITIES]),
+            ["Austin, TX"],
+        )
+        self.assertEqual(
+            normalize_city_selection(["Austin, TX", ALL_CITIES], ["Austin, TX"]),
+            [ALL_CITIES],
+        )
+        self.assertEqual(
+            normalize_city_selection(["Austin, TX", "Miami, FL"], ["Austin, TX"]),
+            ["Austin, TX", "Miami, FL"],
+        )
 
     def test_seed_json_is_an_object(self):
         document = json.loads(PATH.read_text())
