@@ -1,0 +1,10 @@
+date,city,operator,est_fleet,source_name,source_url,as_of,quality,notes
+2026-12-12,Austin,Waymo,288,Robotaxi Tracker,https://robotaxitracker.com/cities/austin,2026-12-12,in_service,"Tracker minimum: vehicles seen on the road. Waymo reported more than 300 on Sep 1, 2026."
+2026-12-12,Dallas,Waymo,70,Robotaxi Tracker,https://robotaxitracker.com/cities/dallas,2026-12-12,in_service,"Tracker minimum: vehicles seen on the road. Waymo reported 100 on Sep 1, 2026."
+2026-12-12,Houston,Waymo,45,Robotaxi Tracker,https://robotaxitracker.com/cities/houston,2026-12-12,in_service,"Tracker minimum: vehicles seen on the road. Waymo reported more than 50 on Sep 1, 2026."
+2026-12-12,San Antonio,Waymo,24,Robotaxi Tracker,https://robotaxitracker.com/cities/san-antonio,2026-12-12,in_service,"Tracker minimum: vehicles seen on the road. Waymo's Sep 1, 2026 figure was only described as dozens."
+2026-12-12,Miami,Waymo,106,Robotaxi Tracker,https://robotaxitracker.com/cities/miami,2026-12-12,in_service,"Tracker minimum: vehicles seen on the road. Waymo reported more than 200 on Sep 1, 2026."
+2026-12-12,Orlando,Waymo,82,Robotaxi Tracker,https://robotaxitracker.com/cities/orlando,2026-12-12,in_service,"Tracker minimum: vehicles seen on the road. Waymo reported more than 50 on Sep 1, 2026."
+2026-12-12,Tampa,Waymo,31,Robotaxi Tracker,https://robotaxitracker.com/cities/tampa,2026-12-12,in_service,"Tracker minimum: vehicles seen on the road. Waymo's Sep 1, 2026 figure was only described as dozens."
+2026-12-12,Bay Area,Waymo,1627,Robotaxi Tracker,https://robotaxitracker.com/cities/bay-area,2026-12-12,in_service,"Tracker minimum: vehicles seen on the road. Waymo reported more than 1,200 on Sep 1, 2026."
+2026-12-12,Bay Area,Zoox,67,Robotaxi Tracker,https://robotaxitracker.com/cities/bay-area,2026-12-12,in_service,Tracker minimum: vehicles seen on the road. No Zoox company fleet figure was on the city page.

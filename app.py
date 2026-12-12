@@ -18,13 +18,15 @@ from data_signature import file_signature
 from model_rows import resolve_model_rows
 from service_areas import PATH as AREAS_PATH
 from service_areas import feature_collection, generated_at, load_document as read_areas
-from tesla_cities import ALL_CITIES
 from tesla_cities import HISTORY_PATH as CITY_HISTORY_PATH
+from tesla_cities import OPERATOR_PATH
+from tesla_cities import OTHER_OPERATORS
 from tesla_cities import PATH as CITIES_PATH
 from tesla_cities import (
-    area_record, count_kind, estimate_text, format_date, format_sq_mi, has_estimate,
-    load_cities, load_city_history, normalize_city_selection, polygon_is_older,
-    status_label, tesla_features,
+    area_record, count_kind, estimate_text, format_date, format_estimate_number,
+    format_split_number, format_sq_mi, load_cities, load_city_history,
+    load_operator_estimates, polygon_is_older, selection_totals, status_label,
+    tesla_features,
 )
 
 HISTORY_PATH = ROOT / "data" / "history.csv"
@@ -140,6 +142,11 @@ def load_city_history_file(path: str, source_signature: tuple):
     _require_signature(source_signature)
     return load_city_history(path)
 
+@st.cache_data(ttl=3600)
+def load_operator_file(path: str, source_signature: tuple):
+    _require_signature(source_signature)
+    return load_operator_estimates(path)
+
 def _linked(name, url):
     if name and url:
         return f"[{name}]({url})"
@@ -158,14 +165,6 @@ def _city_choice_label(city):
     if city["state"]:
         return f"{city['city']}, {city['state']}"
     return city["city"]
-
-def _sentence(text):
-    text = (text or "").strip()
-    if not text:
-        return ""
-    if text[-1] in ".!?":
-        return text
-    return text + "."
 
 def _fact_cards(items):
     cards = []
@@ -216,24 +215,11 @@ def _render_city_detail(city, areas_doc):
         st.caption(city["status_detail"])
     launched = format_date(city["launch_date"]) or "Not published"
     area_text = format_sq_mi(city["service_area_sq_mi"]) or "Not published"
-    fleet_text = estimate_text(city)
     _fact_cards([
         ("Status", status_label(city)),
         ("Launched", launched),
         ("Service area", area_text),
-        ("Estimated fleet", fleet_text),
     ])
-    if has_estimate(city):
-        st.html('<span class="cc-est">ESTIMATE</span>')
-        bits = ["Not a TxDMV city count."]
-        if city["est_label"]:
-            bits.append(_sentence(city["est_label"]))
-        source = _dated_source(city["est_source_name"], city["est_source_url"], city["est_as_of"])
-        if source:
-            bits.append(source + ".")
-        st.caption(" ".join(bits))
-    else:
-        st.caption("No public estimate. Nothing is filled in for this city.")
     launch_source = _dated_source(city["launch_source_name"], city["launch_source_url"], "")
     if launch_source:
         st.caption(f"Launch date source: {launch_source}.")
@@ -318,61 +304,40 @@ def _render_city_overview(pack, areas_doc, cities=None, show_context=True):
         extra = f" Source: {linked}." if linked else ""
         st.caption(f"Named, not operating, and not in the picker: {names}.{extra}")
 
-def _on_city_pick():
-    previous = st.session_state.get("_city_filter_prev", [ALL_CITIES])
-    picks = st.session_state.get("tesla_cities_pick", [])
-    cleaned = normalize_city_selection(picks, previous)
-    st.session_state["tesla_cities_pick"] = cleaned
-    st.session_state["_city_filter_prev"] = list(cleaned)
-
-def _selected_cities(pack):
-    """City records for the chart filter. Empty means the statewide registry view."""
-    labels = [ALL_CITIES] + [_city_choice_label(city) for city in pack["cities"]]
+def _city_picker(pack):
+    """Empty selection is All cities: the statewide Texas registry."""
+    labels = [_city_choice_label(city) for city in pack["cities"]]
     by_label = {_city_choice_label(city): city for city in pack["cities"]}
-    if "tesla_cities_pick" not in st.session_state:
-        st.session_state["tesla_cities_pick"] = [ALL_CITIES]
-        st.session_state["_city_filter_prev"] = [ALL_CITIES]
-    st.multiselect(
+    picks = st.multiselect(
         "Cities",
         labels,
-        key="tesla_cities_pick",
-        on_change=_on_city_pick,
-        help="All cities shows the official Texas registry. Any other choice charts those cities' estimates.",
+        key="city_filter",
+        placeholder="All cities",
+        help="Leave empty for all cities, the statewide Texas registry. Pick one or more cities to chart estimates.",
     )
-    choice = normalize_city_selection(
-        st.session_state.get("tesla_cities_pick", [ALL_CITIES]),
-        st.session_state.get("_city_filter_prev", [ALL_CITIES]),
-    )
-    if ALL_CITIES in choice:
-        return []
-    return [by_label[label] for label in choice if label in by_label]
+    return [by_label[label] for label in picks if label in by_label]
 
-def _render_tesla_cities(frame):
+def _render_city_section(frame, pack, areas_doc, selected):
     st.subheader("Tesla Robotaxi cities")
     total, latest = _texas_tesla_total(frame)
     st.caption(
         f"Authoritative Texas total: {total:,} Tesla Robotaxi vehicles registered statewide "
         f"on {latest:%b %d, %Y} (TxDMV TxMCCS, cross-checked with fsddb). "
-        "That number is not split by city. The figures in this section are estimates."
+        "That number is not split by city. City figures are estimates."
     )
-    pack = load_city_file(str(CITIES_PATH), file_signature(CITIES_PATH))
-    areas_doc = load_city_areas(str(AREAS_PATH), file_signature(AREAS_PATH))
-    if pack["error"]:
+    if pack.get("error"):
         st.info(pack["error"])
-    selected = _selected_cities(pack)
     if not selected:
         if pack["cities"]:
             _render_city_overview(pack, areas_doc)
-        elif not pack["error"]:
+        elif not pack.get("error"):
             st.info("The city file has no cities yet.")
     elif len(selected) == 1:
         _render_city_detail(selected[0], areas_doc)
     else:
         _render_city_overview(pack, areas_doc, cities=selected, show_context=False)
-        st.caption("Charts below use these cities only. The lines are separate estimates and are not added together.")
-    if pack["updated"] and not pack["error"]:
+    if pack.get("updated") and not pack.get("error"):
         st.caption(f"City file updated {format_date(pack['updated'])}. It is not produced by the Texas registry job.")
-    return selected
 
 df = load(str(HISTORY_PATH), file_signature(HISTORY_PATH))
 latest_date = df["date"].max()
@@ -405,145 +370,186 @@ def _history_frame():
     frame["date"] = pd.to_datetime(frame["date"])
     return frame
 
-def _fleet_section_title(cities):
-    if len(cities) == 1:
-        return f"{cities[0]['city']} estimated fleet"
-    if {city["state"] for city in cities} == {"TX"}:
-        return "Texas city estimates"
-    return "Estimated fleets"
-
-def _history_display(row):
-    number = None if row is None else _optional_int(row["est_fleet"])
-    if number is None:
-        return "no public estimate"
-    if str(row["quality"]) == "floor":
-        return f"at least {number:,}"
-    return f"{number:,}"
-
-def _estimate_trend(cities, history):
+def _selection_title(cities):
     names = [city["city"] for city in cities]
-    subset = history[history["city"].isin(names)] if not history.empty else history
+    if len(names) == 1:
+        return f"{names[0]} estimated fleet"
+    return " + ".join(names) + " estimated fleet"
+
+
+def _history_rows():
+    return load_city_history_file(str(CITY_HISTORY_PATH), file_signature(CITY_HISTORY_PATH))
+
+
+def _operator_rows():
+    return load_operator_file(str(OPERATOR_PATH), file_signature(OPERATOR_PATH))
+
+
+def _series_rows(cities, history):
+    names = {city["city"] for city in cities}
+    single = len(cities) == 1
     rows = []
-    if len(cities) == 1:
-        for record in subset.itertuples(index=False):
-            total = _optional_int(record.est_fleet)
-            if total is not None:
-                label = "Estimated fleet (at least)" if record.quality == "floor" else "Estimated fleet"
-                rows.append({"date": record.date, "count": total, "series": label})
-            cybercab = _optional_int(record.cybercab)
-            model_y = _optional_int(record.model_y)
-            if cybercab is not None:
-                rows.append({"date": record.date, "count": cybercab, "series": "Cybercab"})
-            if model_y is not None:
-                rows.append({"date": record.date, "count": model_y, "series": "Model Y"})
-    else:
-        for record in subset.itertuples(index=False):
-            total = _optional_int(record.est_fleet)
-            if total is None:
-                continue
-            label = f"{record.city} (at least)" if record.quality == "floor" else record.city
-            rows.append({"date": record.date, "count": total, "series": label})
-    return pd.DataFrame(rows), subset
+    for record in history:
+        if record["city"] not in names or record["est_fleet"] is None:
+            continue
+        floor = record["quality"] == "floor"
+        total_name = "Tesla total" if single else record["city"] + (" (at least)" if floor else "")
+        rows.append({"date": record["date"], "count": record["est_fleet"], "series": total_name})
+        if record["cybercab"] is not None:
+            cab_name = "Cybercab" if single else f"{record['city']} Cybercab"
+            rows.append({"date": record["date"], "count": record["cybercab"], "series": cab_name})
+        if record["model_y"] is not None:
+            y_name = "Model Y" if single else f"{record['city']} Model Y"
+            rows.append({"date": record["date"], "count": record["model_y"], "series": y_name})
+    return rows
+
+
+def _operator_series(cities, history, others):
+    names = {city["city"] for city in cities}
+    single = len(cities) == 1
+    rows = []
+    for record in history:
+        if record["city"] not in names or record["est_fleet"] is None:
+            continue
+        label = "Tesla" if single else f"Tesla · {record['city']}"
+        if record["quality"] == "floor":
+            label += " (at least)"
+        rows.append({
+            "date": record["date"], "operator": label, "count": record["est_fleet"],
+            "source_name": record["source_name"], "source_url": record["source_url"],
+            "as_of": record["date"],
+        })
+    for record in others:
+        if record["city"] not in names or record["est_fleet"] is None:
+            continue
+        label = record["operator"] if single else f"{record['operator']} · {record['city']}"
+        rows.append({
+            "date": record["date"], "operator": label, "count": record["est_fleet"],
+            "source_name": record["source_name"], "source_url": record["source_url"],
+            "as_of": record["as_of"] or record["date"],
+        })
+    return rows
+
+
+def _missing_operator_note(cities, others):
+    names = [city["city"] for city in cities]
+    present = {
+        (row["city"], row["operator"])
+        for row in others
+        if row["est_fleet"] is not None and row["city"] in names
+    }
+    if not any(city in names for city, _op in present):
+        if len(names) == 1:
+            return f"No public per-city counts for other operators in {names[0]}."
+        return "No public per-city counts for other operators in " + ", ".join(names) + "."
+    bits = []
+    for name in names:
+        missing = [op for op in OTHER_OPERATORS if (name, op) not in present]
+        if missing:
+            bits.append(f"{name}: no public per-city count for {', '.join(missing)}")
+    return ". ".join(bits) + "."
+
 
 def _day_labels(dates):
     parsed = pd.to_datetime(dates)
     return parsed.dt.strftime("%b ") + parsed.dt.day.astype(str) + parsed.dt.strftime(", %Y")
 
-def _style_estimate_chart(fig, day_order):
-    fig.update_layout(yaxis_title="Estimated vehicles", xaxis_title=None, legend_title=None)
+
+def _plot_category_line(frame, x, y, color):
+    frame = frame.sort_values("date")
+    frame["day"] = _day_labels(frame["date"])
+    order = list(dict.fromkeys(frame["day"]))
+    fig = px.line(frame, x="day", y=y, color=color, markers=True)
+    fig.update_layout(xaxis_title=None, legend_title=None)
     fig.update_yaxes(showgrid=False, rangemode="tozero")
-    fig.update_xaxes(showgrid=False, type="category", categoryorder="array", categoryarray=day_order)
+    fig.update_xaxes(showgrid=False, type="category", categoryorder="array", categoryarray=order)
     return fig
 
-def _render_estimate_charts(cities):
-    title = _fleet_section_title(cities)
+
+def _render_selected_fleet(cities):
+    title = _selection_title(cities)
+    history = _history_rows()
+    others = _operator_rows()
+    totals = selection_totals(cities, history)
     st.subheader(title)
-    history = _history_frame()
-    trend, subset = _estimate_trend(cities, history)
-    columns = st.columns(min(4, max(1, len(cities))))
-    latest = {}
-    if not subset.empty:
-        for name, group in subset.groupby("city"):
-            latest[name] = group.sort_values("date").iloc[-1]
-    for column, city in zip(columns, cities):
-        column.metric(f"{city['city']} estimate", _history_display(latest.get(city["city"])))
+    _fact_cards([
+        ("Tesla total", format_estimate_number(totals["total"], totals["is_floor"])),
+        ("Cybercab", format_split_number(totals["cybercab"])),
+        ("Model Y", format_split_number(totals["model_y"])),
+        ("Status", status_label(cities[0])) if len(cities) == 1 else ("Cities", str(len(cities))),
+    ])
     st.html('<span class="cc-est">ESTIMATE</span>')
     sources = []
     for city in cities:
         source = _dated_source(city["est_source_name"], city["est_source_url"], city["est_as_of"])
         if source:
             sources.append(f"{city['city']}: {source}.")
-    st.caption("Not a TxDMV count. " + " ".join(sources))
-    if len(cities) == 1:
-        st.subheader(f"{cities[0]['city']} estimated fleet over time")
-    else:
-        st.subheader("Estimated fleet over time")
+    note = "Not a TxDMV count. " + " ".join(sources)
+    if totals["excluded"]:
+        note += " Fort Worth is not added to the total. Tesla's Dallas region count already includes it."
+    if totals["cybercab"] is None or totals["model_y"] is None:
+        note += " Cybercab and Model Y say \"not split\" when a selected city has no published split."
+    st.caption(note)
+
+    st.subheader(f"{title} over time")
+    trend = pd.DataFrame(_series_rows(cities, history))
     if trend.empty:
-        st.info("No per-city estimate is on file for this selection.")
+        st.info("No per-city Tesla estimate is on file for this selection.")
     else:
-        trend = trend.sort_values("date")
-        trend["day"] = _day_labels(trend["date"])
-        day_order = list(dict.fromkeys(trend["day"]))
-        fig = px.line(trend, x="day", y="count", color="series", markers=True)
-        _style_estimate_chart(fig, day_order)
+        trend["date"] = pd.to_datetime(trend["date"])
+        fig = _plot_category_line(trend, "day", "count", "series")
+        fig.update_layout(yaxis_title="Estimated vehicles")
+        colors = {"Tesla total": RED, "Cybercab": "#F2F2F2", "Model Y": "#4DA3FF"}
+        if set(trend["series"]).issubset(colors):
+            fig.update_traces(marker_line_width=0)
+            fig.for_each_trace(lambda trace: trace.update(line_color=colors.get(trace.name), marker_color=colors.get(trace.name)))
         day_count = trend["date"].nunique()
         began = trend["date"].min()
-        note = f"City estimate history began {began:%b %d, %Y}."
+        history_note = f"City estimate history began {began:%b %d, %Y}."
         if day_count < 2:
-            note += " One day is on file, so this is a marker rather than a trend."
-            fig.update_layout(
-                title=dict(text=note, font=dict(size=13, color=MUTED), x=0, xanchor="left"),
-                margin=dict(t=48),
-            )
-        st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
-        if len(cities) > 1:
-            note += " Each line is its own estimate. Dallas's region count includes Fort Worth, so those two are not added."
-        st.caption(note)
-    if len(cities) == 1 and not subset.empty:
-        row = subset.sort_values("date").iloc[-1]
-        parts = []
-        cybercab = _optional_int(row["cybercab"])
-        model_y = _optional_int(row["model_y"])
-        if cybercab is not None:
-            parts.append({"part": "Cybercab", "count": cybercab})
-        if model_y is not None:
-            parts.append({"part": "Model Y", "count": model_y})
-        if parts:
-            st.subheader(f"{cities[0]['city']} estimated mix")
-            mix = pd.DataFrame(parts)
-            bar = px.bar(mix, x="count", y="part", orientation="h", text="count")
-            bar.update_layout(xaxis_title="Estimated vehicles", yaxis_title=None)
-            bar.update_traces(marker_color=RED, textfont_color=TEXT)
-            bar.update_yaxes(showgrid=False)
-            bar.update_xaxes(showgrid=False)
-            st.plotly_chart(bar, width="stretch")
-            return
-    st.subheader("Estimated fleet comparison")
-    bars = []
-    for city in cities:
-        row = latest.get(city["city"])
-        number = None if row is None else _optional_int(row["est_fleet"])
-        if number is None:
-            continue
-        label = city["city"]
-        text = f"at least {number:,}" if row is not None and str(row["quality"]) == "floor" else f"{number:,}"
-        bars.append({"city": label, "count": number, "label": text})
-    if not bars:
-        st.info("No per-city estimate is on file for this selection.")
+            history_note += " One day is on file, so this is a marker rather than a trend."
+        st.plotly_chart(fig, width="stretch")
+        st.caption(history_note)
+
+    st.subheader("Operator comparison")
+    operator_rows = _operator_series(cities, history, others)
+    operator_frame = pd.DataFrame(operator_rows)
+    if operator_frame.empty:
+        st.info(_missing_operator_note(cities, others))
         return
-    comparison = pd.DataFrame(bars)
-    bar = px.bar(comparison, x="count", y="city", orientation="h", text="label")
+    operator_frame["date"] = pd.to_datetime(operator_frame["date"])
+    latest_key = operator_frame.groupby("operator")["date"].transform("max")
+    latest = operator_frame[operator_frame["date"] == latest_key].drop_duplicates("operator")
+    latest = latest.sort_values("count")
+    left, right = st.columns(2)
+    bar = px.bar(latest, x="count", y="operator", orientation="h", text="count")
     bar.update_layout(xaxis_title="Estimated vehicles", yaxis_title=None)
     bar.update_traces(marker_color=RED, textfont_color=TEXT)
     bar.update_yaxes(showgrid=False)
     bar.update_xaxes(showgrid=False)
-    st.plotly_chart(bar, width="stretch")
+    left.plotly_chart(bar, width="stretch")
+    line = _plot_category_line(operator_frame, "day", "count", "operator")
+    line.update_layout(yaxis_title="Estimated vehicles")
+    right.plotly_chart(line, width="stretch")
+    other_bits = []
+    seen = set()
+    for record in others:
+        if record["city"] not in {city["city"] for city in cities} or record["est_fleet"] is None:
+            continue
+        key = (record["city"], record["operator"], record["as_of"])
+        if key in seen:
+            continue
+        seen.add(key)
+        source = _dated_source(record["source_name"], record["source_url"], record["as_of"])
+        if source:
+            other_bits.append(f"{record['operator']} in {record['city']}: {source}.")
+    st.caption("ESTIMATE. " + " ".join(other_bits) + " " + _missing_operator_note(cities, others))
 
-selected_cities = _render_tesla_cities(df)
-st.divider()
-if selected_cities:
-    _render_estimate_charts(selected_cities)
-else:
+
+pack = load_city_file(str(CITIES_PATH), file_signature(CITIES_PATH))
+areas_doc = load_city_areas(str(AREAS_PATH), file_signature(AREAS_PATH))
+selected_cities = _city_picker(pack)
+if not selected_cities:
     st.subheader("Texas registered fleets")
 
     # Latest metrics
@@ -605,6 +611,12 @@ else:
     if last["source"].astype(str).str.contains("TxMCCS VIN").any():
         st.caption("Per-model counts are VIN prefix counts from the TxDMV TxMCCS registry. "
                    "Each operator total is the fsddb fleet size, which matched that VIN census.")
+else:
+    _render_selected_fleet(selected_cities)
+
+st.divider()
+_render_city_section(df, pack, areas_doc, selected_cities)
+
 
 @st.cache_data(ttl=3600)
 def load_meta(path: str, source_signature: tuple):

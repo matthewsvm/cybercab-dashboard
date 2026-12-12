@@ -7,15 +7,19 @@ from pathlib import Path
 from tesla_cities import (
     ALL_CITIES,
     HISTORY_PATH,
+    OPERATOR_PATH,
     PATH,
     count_kind,
     estimate_text,
+    format_split_number,
     has_estimate,
     load_cities,
     load_city_history,
+    load_operator_estimates,
     normalize,
     normalize_city_selection,
     polygon_is_older,
+    selection_totals,
 )
 
 
@@ -150,6 +154,37 @@ class TeslaCityTests(unittest.TestCase):
             normalize_city_selection(["Austin, TX", "Miami, FL"], ["Austin, TX"]),
             ["Austin, TX", "Miami, FL"],
         )
+
+    def test_dallas_region_is_not_added_to_fort_worth(self):
+        cities = load_cities(PATH)["cities"]
+        history = load_city_history(HISTORY_PATH)
+        chosen = [city for city in cities if city["city"] in ("Dallas", "Fort Worth")]
+        totals = selection_totals(chosen, history)
+        self.assertEqual(totals["total"], 533)
+        self.assertEqual(totals["excluded"], ["Fort Worth"])
+        self.assertEqual(totals["cybercab"], 299)
+        self.assertEqual(totals["model_y"], 234)
+        self.assertFalse(totals["is_floor"])
+
+    def test_a_floor_makes_the_sum_a_lower_bound_and_blocks_a_partial_split(self):
+        cities = load_cities(PATH)["cities"]
+        history = load_city_history(HISTORY_PATH)
+        chosen = [city for city in cities if city["city"] in ("Austin", "Orlando")]
+        totals = selection_totals(chosen, history)
+        self.assertEqual(totals["total"], 1112)
+        self.assertTrue(totals["is_floor"])
+        self.assertIsNone(totals["cybercab"])
+        self.assertEqual(format_split_number(totals["cybercab"]), "not split")
+
+    def test_other_operator_counts_are_cited_and_fort_worth_has_none(self):
+        rows = load_operator_estimates(OPERATOR_PATH)
+        austin = [row for row in rows if row["city"] == "Austin" and row["operator"] == "Waymo"]
+        self.assertEqual(len(austin), 1)
+        self.assertEqual(austin[0]["est_fleet"], 288)
+        self.assertTrue(austin[0]["source_url"].startswith("https://"))
+        self.assertEqual(austin[0]["as_of"], "2026-12-12")
+        self.assertFalse(any(row["city"] == "Fort Worth" for row in rows))
+        self.assertTrue(any(row["city"] == "Bay Area" and row["operator"] == "Zoox" for row in rows))
 
     def test_seed_json_is_an_object(self):
         document = json.loads(PATH.read_text())
