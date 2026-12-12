@@ -1,3 +1,4 @@
+import html
 import json
 import sys
 from pathlib import Path
@@ -16,6 +17,11 @@ from data_signature import file_signature
 from model_rows import resolve_model_rows
 from service_areas import PATH as AREAS_PATH
 from service_areas import feature_collection, generated_at, load_document as read_areas
+from tesla_cities import PATH as CITIES_PATH
+from tesla_cities import (
+    area_record, count_kind, estimate_text, format_date, format_sq_mi, has_estimate,
+    load_cities, load_photos, polygon_is_older, status_label, tesla_features,
+)
 
 HISTORY_PATH = ROOT / "data" / "history.csv"
 META_PATH = ROOT / "data" / "source_meta.json"
@@ -47,6 +53,15 @@ div[data-testid="stMetricLabel"] p {{font-size:1rem; color:{MUTED}; text-transfo
 h1, h2, h3 {{letter-spacing:-.01em;}}
 .cc-title {{display:flex; align-items:center; gap:16px; margin:0 0 .25rem;}}
 .cc-title h1 {{margin:0; padding:0;}}
+.cc-est {{display:inline-block; background:#3a2a10; color:#F5A623; font-weight:700;
+  letter-spacing:.08em; font-size:.75rem; padding:2px 8px; border-radius:999px;}}
+.cc-facts {{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px; margin:8px 0 12px;}}
+.cc-fact {{background:{CARD}; border:1px solid #26262C; border-left:4px solid {RED};
+  border-radius:12px; padding:14px 16px; min-width:0;}}
+.cc-fact-label {{color:{MUTED}; font-size:.78rem; text-transform:uppercase; letter-spacing:.06em; margin-bottom:6px;}}
+.cc-fact-value {{color:{TEXT}; font-size:1.35rem; font-weight:700; line-height:1.25; overflow-wrap:anywhere;}}
+@media (max-width: 800px) {{ .cc-facts {{grid-template-columns:1fr 1fr;}} }}
+div[data-testid="stImage"] img {{border-radius:12px;}}
 </style>
 """)
 
@@ -84,6 +99,242 @@ def load(path: str, source_signature: tuple):
             .agg({"count": "sum", "operator_total": "first", "source": "first", "quality": "first"}))
     return df
 
+@st.cache_data(ttl=3600)
+def load_city_file(path: str, source_signature: tuple):
+    _require_signature(source_signature)
+    return load_cities(path)
+
+@st.cache_data(ttl=3600)
+def load_city_areas(path: str, source_signature: tuple):
+    _require_signature(source_signature)
+    return read_areas(path)
+
+def _linked(name, url):
+    if name and url:
+        return f"[{name}]({url})"
+    return name or url or ""
+
+def _dated_source(name, url, as_of):
+    source = _linked(name, url)
+    when = format_date(as_of)
+    if source and when:
+        return f"{source}, as of {when}"
+    if when:
+        return f"as of {when}"
+    return source
+
+def _city_choice_label(city):
+    if city["state"]:
+        return f"{city['city']}, {city['state']}"
+    return city["city"]
+
+def _sentence(text):
+    text = (text or "").strip()
+    if not text:
+        return ""
+    if text[-1] in ".!?":
+        return text
+    return text + "."
+
+def _fact_cards(items):
+    cards = []
+    for label, value in items:
+        cards.append(
+            '<div class="cc-fact">'
+            f'<div class="cc-fact-label">{html.escape(label)}</div>'
+            f'<div class="cc-fact-value">{html.escape(value)}</div>'
+            "</div>"
+        )
+    st.html('<div class="cc-facts">' + "".join(cards) + "</div>")
+
+def _texas_tesla_total(frame):
+    latest = frame["date"].max()
+    last = frame[frame["date"] == latest]
+    totals = last.groupby("operator")["operator_total"].first()
+    return int(totals.get("Tesla Robotaxi", 0)), latest
+
+def _render_vehicle_photos():
+    photos = load_photos()
+    if not photos:
+        st.caption("Vehicle photos are not in the local assets folder.")
+        return
+    columns = st.columns(len(photos))
+    for column, photo in zip(columns, photos):
+        column.image(photo["path"], width="stretch")
+        parts = []
+        if photo["caption"]:
+            parts.append(photo["caption"])
+        author = photo["author"] or "photographer not recorded"
+        if photo["source_url"]:
+            parts.append(f"Photo by [{author}]({photo['source_url']})")
+        else:
+            parts.append(f"Photo by {author}")
+        if photo["license"] and photo["license_url"]:
+            parts.append(f"[{photo['license']}]({photo['license_url']})")
+        elif photo["license"]:
+            parts.append(photo["license"])
+        if photo["changes"]:
+            parts.append(photo["changes"])
+        column.caption(" · ".join(parts))
+
+def _draw_tesla_map(geojson, rows, zoom, center, height):
+    if not rows:
+        return False
+    frame = pd.DataFrame(rows)
+    map_args = dict(
+        geojson=geojson, locations="key", featureidkey="properties.key", color="provider",
+        hover_name="city", hover_data={"provider": False, "key": False, "test_region": False},
+        color_discrete_map={"Tesla": RED}, opacity=0.62,
+    )
+    if center:
+        map_args["center"] = center
+        map_args["zoom"] = zoom
+    try:
+        if hasattr(px, "choropleth_map"):
+            fig = px.choropleth_map(frame, map_style="carto-darkmatter", **map_args)
+        else:
+            fig = px.choropleth_mapbox(frame, mapbox_style="carto-darkmatter", **map_args)
+        fig.update_layout(margin=dict(l=0, r=0, t=0, b=0), height=height, legend_title=None,
+                          paper_bgcolor="rgba(0,0,0,0)")
+        st.plotly_chart(fig, width="stretch")
+        return True
+    except Exception as exc:
+        st.info(f"City map could not be drawn ({exc}).")
+        return False
+
+def _render_city_detail(city, areas_doc):
+    place = _city_choice_label(city)
+    st.subheader(place)
+    if city["status_detail"]:
+        st.caption(city["status_detail"])
+    launched = format_date(city["launch_date"]) or "Not published"
+    area_text = format_sq_mi(city["service_area_sq_mi"]) or "Not published"
+    fleet_text = estimate_text(city)
+    _fact_cards([
+        ("Status", status_label(city)),
+        ("Launched", launched),
+        ("Service area", area_text),
+        ("Estimated fleet", fleet_text),
+    ])
+    if has_estimate(city):
+        st.html('<span class="cc-est">ESTIMATE</span>')
+        bits = ["Not a TxDMV city count."]
+        if city["est_label"]:
+            bits.append(_sentence(city["est_label"]))
+        source = _dated_source(city["est_source_name"], city["est_source_url"], city["est_as_of"])
+        if source:
+            bits.append(source + ".")
+        st.caption(" ".join(bits))
+    else:
+        st.caption("No public estimate. Nothing is filled in for this city.")
+    launch_source = _dated_source(city["launch_source_name"], city["launch_source_url"], "")
+    if launch_source:
+        st.caption(f"Launch date source: {launch_source}.")
+    area_source = _dated_source(
+        city["service_area_sq_mi_source_name"],
+        city["service_area_sq_mi_source_url"],
+        city["service_area_sq_mi_as_of"],
+    )
+    if area_source:
+        st.caption(f"Area size: {area_source}. Tesla does not publish an official square mileage for this city.")
+    elif not city["service_area_sq_mi"]:
+        st.caption("No public area size is on file.")
+    if city["service_area_note"]:
+        st.caption(city["service_area_note"])
+    key = city["service_area_key"]
+    geojson, rows = tesla_features(areas_doc, [key] if key else [])
+    if rows:
+        zoom, center = 9, None
+        record = area_record(areas_doc, key) or {}
+        try:
+            if record.get("centerLat") is not None and record.get("centerLng") is not None:
+                center = {"lat": float(record["centerLat"]), "lon": float(record["centerLng"])}
+                zoom = float(record.get("defaultZoom") or 9)
+        except (TypeError, ValueError):
+            center = None
+        _draw_tesla_map(geojson, rows, zoom, center, 460)
+        polygon_source = _dated_source(
+            city["service_area_source_name"], city["service_area_source_url"], city["service_area_as_of"],
+        )
+        if polygon_is_older(city):
+            st.caption(
+                f"Polygon: {polygon_source}. It is older than the area measurement above, "
+                "so later expansions are not drawn. The shape is not a vehicle count."
+            )
+        elif polygon_source:
+            st.caption(f"Polygon: {polygon_source}. The shape is not a vehicle count.")
+    elif key:
+        st.caption(f"No polygon for `{key}` is in the cached service-area file.")
+    else:
+        st.caption("No public polygon is in the cached service-area file for this city.")
+    if city["notes"]:
+        with st.expander("Estimate notes and sources"):
+            st.markdown(city["notes"])
+
+def _render_city_overview(pack, areas_doc):
+    cities = pack["cities"]
+    rows = []
+    for city in cities:
+        rows.append({
+            "City": _city_choice_label(city),
+            "Status": status_label(city),
+            "Launched": format_date(city["launch_date"]) or "—",
+            "Estimated fleet": estimate_text(city),
+            "What was counted": count_kind(city),
+            "As of": format_date(city["est_as_of"]) or "—",
+            "Source": city["est_source_name"] or "—",
+            "Area": format_sq_mi(city["service_area_sq_mi"]) or "Not published",
+        })
+    frame = pd.DataFrame(rows)
+    st.dataframe(frame, hide_index=True, width="stretch")
+    if pack["overview_note"]:
+        st.caption(pack["overview_note"])
+    st.caption("Every fleet figure in this table is an estimate. A blank would say \"no public estimate\".")
+    geojson, map_rows = tesla_features(areas_doc)
+    if map_rows:
+        _draw_tesla_map(geojson, map_rows, 3.1, {"lat": 36.2, "lon": -96.5}, 480)
+        missing = [_city_choice_label(city) for city in cities if not city["service_area_key"]]
+        caption = ("Tesla polygons from the cached Robotaxi-Tracker file. "
+                   "Shapes are service boundaries, not vehicle counts.")
+        if missing:
+            caption += " No polygon is on file for " + ", ".join(missing) + "."
+        st.caption(caption)
+    if pack["not_operating"]:
+        names = ", ".join(
+            f"{item['city']}, {item['state']}" if item["state"] else item["city"]
+            for item in pack["not_operating"]
+        )
+        source = pack["not_operating"][0]
+        linked = _linked(source["source_name"], source["source_url"])
+        extra = f" Source: {linked}." if linked else ""
+        st.caption(f"Named, not operating, and not in the picker: {names}.{extra}")
+
+def _render_tesla_cities(frame):
+    st.subheader("Tesla Robotaxi cities")
+    total, latest = _texas_tesla_total(frame)
+    st.caption(
+        f"Authoritative Texas total: {total:,} Tesla Robotaxi vehicles registered statewide "
+        f"on {latest:%b %d, %Y} (TxDMV TxMCCS, cross-checked with fsddb). "
+        "That number is not split by city. The figures in this section are estimates."
+    )
+    pack = load_city_file(str(CITIES_PATH), file_signature(CITIES_PATH))
+    areas_doc = load_city_areas(str(AREAS_PATH), file_signature(AREAS_PATH))
+    if pack["error"]:
+        st.info(pack["error"])
+    labels = ["All cities"] + [_city_choice_label(city) for city in pack["cities"]]
+    by_label = {_city_choice_label(city): city for city in pack["cities"]}
+    choice = st.selectbox("City", labels, key="tesla_city")
+    _render_vehicle_photos()
+    if choice == "All cities":
+        if pack["cities"]:
+            _render_city_overview(pack, areas_doc)
+        elif not pack["error"]:
+            st.info("The city file has no cities yet.")
+    else:
+        _render_city_detail(by_label[choice], areas_doc)
+    if pack["updated"] and not pack["error"]:
+        st.caption(f"City file updated {format_date(pack['updated'])}. It is not produced by the Texas registry job.")
+
 df = load(str(HISTORY_PATH), file_signature(HISTORY_PATH))
 latest_date = df["date"].max()
 EVENTS = [("2026-10-21", "Tesla Q3 earnings"), ("2026-10-30", "NHTSA response due")]
@@ -94,6 +345,10 @@ def add_events(fig, xmax):
             fig.add_vline(x=pd.Timestamp(d).timestamp() * 1000, line_dash="dash", line_color=MUTED,
                           annotation_text=label, annotation_position="top left" if i == 0 else "top right")
     return fig
+
+_render_tesla_cities(df)
+st.divider()
+st.subheader("Texas registered fleets")
 
 # Latest metrics
 last = df[df["date"] == latest_date]
