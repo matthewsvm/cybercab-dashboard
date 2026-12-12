@@ -395,31 +395,37 @@ def selection_totals(cities, history_rows):
     is_floor = False
     cybercab = 0
     model_y = 0
-    cyber_complete = bool(included)
-    model_complete = bool(included)
+    cyber_known = 0
+    model_known = 0
+    cyber_missing = 0
+    model_missing = 0
     for city in included:
         row = latest.get(city["city"])
         if row is None or row["est_fleet"] is None:
-            cyber_complete = False
-            model_complete = False
+            cyber_missing += 1
+            model_missing += 1
             continue
         have_total = True
         total += row["est_fleet"]
         if row["quality"] == "floor":
             is_floor = True
         if row["cybercab"] is None:
-            cyber_complete = False
+            cyber_missing += 1
         else:
             cybercab += row["cybercab"]
+            cyber_known += 1
         if row["model_y"] is None:
-            model_complete = False
+            model_missing += 1
         else:
             model_y += row["model_y"]
+            model_known += 1
     return {
         "total": total if have_total else None,
         "is_floor": is_floor,
-        "cybercab": cybercab if cyber_complete else None,
-        "model_y": model_y if model_complete else None,
+        "cybercab": cybercab if cyber_known else None,
+        "model_y": model_y if model_known else None,
+        "cybercab_partial": cyber_known > 0 and cyber_missing > 0,
+        "model_y_partial": model_known > 0 and model_missing > 0,
         "excluded": excluded,
         "included": [city["city"] for city in included],
     }

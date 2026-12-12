@@ -173,8 +173,8 @@ class TeslaCityTests(unittest.TestCase):
         totals = selection_totals(chosen, history)
         self.assertEqual(totals["total"], 1112)
         self.assertTrue(totals["is_floor"])
-        self.assertIsNone(totals["cybercab"])
-        self.assertEqual(format_split_number(totals["cybercab"]), "not split")
+        self.assertEqual(totals["cybercab"], 899)
+        self.assertTrue(totals["cybercab_partial"])
 
     def test_other_operator_counts_are_cited_and_fort_worth_has_none(self):
         rows = load_operator_estimates(OPERATOR_PATH)
@@ -185,6 +185,9 @@ class TeslaCityTests(unittest.TestCase):
         self.assertEqual(austin[0]["as_of"], "2026-12-12")
         self.assertFalse(any(row["city"] == "Fort Worth" for row in rows))
         self.assertTrue(any(row["city"] == "Bay Area" and row["operator"] == "Zoox" for row in rows))
+        national = {(row["operator"], row["est_fleet"]) for row in rows if row["city"] == "All"}
+        self.assertIn(("Waymo", 4781), national)
+        self.assertIn(("Zoox", 99), national)
 
     def test_seed_json_is_an_object(self):
         document = json.loads(PATH.read_text())
