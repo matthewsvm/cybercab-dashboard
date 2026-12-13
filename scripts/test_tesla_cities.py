@@ -1,69 +1,84 @@
-"""The city file loads when fields are missing, and never invents a fleet count."""
+"""The city files stay well formed as each morning's counts change.
+
+Counts and dates are not pinned. A new row is valid when its types, sources,
+and relationships to the other files still hold.
+"""
 import json
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 from tesla_cities import (
     ALL_CITIES,
     HISTORY_PATH,
     OPERATOR_PATH,
+    OTHER_OPERATORS,
     PATH,
-    count_kind,
+    STATUS_LABELS,
     estimate_text,
-    format_split_number,
     has_estimate,
+    latest_by_city,
     load_cities,
     load_city_history,
     load_operator_estimates,
     normalize,
     normalize_city_selection,
-    polygon_is_older,
     selection_totals,
 )
+
+HISTORY_QUALITIES = {"region_assignment", "in_service", "supervised", "floor"}
+OPERATOR_QUALITIES = {"in_service", "company", "floor"}
+# The history file starts on this morning. Later days append. Earlier days are backfill.
+HISTORY_START = "2026-12-12"
+
+
+def _iso_date(value):
+    if not isinstance(value, str) or len(value) != 10:
+        return False
+    try:
+        datetime.strptime(value, "%Y-%m-%d")
+    except ValueError:
+        return False
+    return True
 
 
 class TeslaCityTests(unittest.TestCase):
     def test_seed_file_lists_the_operating_cities(self):
         loaded = load_cities(PATH)
         self.assertEqual(loaded["error"], "")
-        ids = [city["id"] for city in loaded["cities"]]
-        self.assertEqual(
-            ids,
-            [
-                "austin",
-                "bay-area",
-                "dallas",
-                "houston",
-                "miami",
-                "orlando",
-                "tampa",
-                "fort-worth",
-                "san-antonio",
-            ],
-        )
-        by_id = {city["id"]: city for city in loaded["cities"]}
-        self.assertEqual(by_id["austin"]["est_fleet"], 1097)
-        self.assertEqual(by_id["austin"]["status"], "driverless")
-        self.assertEqual(by_id["bay-area"]["status"], "safety monitor")
-        self.assertEqual(by_id["orlando"]["est_fleet"], None)
-        self.assertEqual(by_id["orlando"]["est_fleet_min"], 15)
-        self.assertEqual(estimate_text(by_id["orlando"]), "at least 15")
-        self.assertEqual(by_id["fort-worth"]["service_area_key"], "")
-        self.assertEqual(count_kind(by_id["fort-worth"]), "Tracker in-service count")
-        self.assertEqual(count_kind(by_id["dallas"]), "Tesla region assignment")
-        self.assertEqual(count_kind(by_id["orlando"]), "Tracker floor")
-        self.assertEqual(by_id["san-antonio"]["service_area_key"], "")
-        self.assertTrue(polygon_is_older(by_id["austin"]))
+        self.assertTrue(loaded["cities"])
+        self.assertTrue(_iso_date(loaded["updated"]))
+        names = []
         for city in loaded["cities"]:
-            self.assertTrue(city["launch_date"])
-            self.assertTrue(city["status"])
-            self.assertTrue(has_estimate(city))
+            self.assertTrue(city["city"])
+            self.assertNotIn(city["city"], names)
+            names.append(city["city"])
+            self.assertEqual(len(city["state"]), 2)
+            self.assertIn(city["status"], STATUS_LABELS)
+            self.assertTrue(_iso_date(city["launch_date"]))
+            fleet = city["est_fleet"]
+            floor = city["est_fleet_min"]
+            self.assertTrue(fleet is None or (isinstance(fleet, int) and fleet >= 0))
+            self.assertTrue(floor is None or (isinstance(floor, int) and floor >= 0))
+            # A point estimate and a floor are different claims. Do not store both.
+            self.assertTrue(fleet is None or floor is None)
+            if not has_estimate(city):
+                self.assertEqual(estimate_text(city), "no public estimate")
+                continue
             self.assertTrue(city["est_source_name"])
-            self.assertTrue(city["est_source_url"])
-            self.assertTrue(city["est_as_of"])
+            self.assertTrue(city["est_source_url"].startswith("https://"))
+            self.assertTrue(_iso_date(city["est_as_of"]))
+            self.assertLessEqual(city["est_as_of"], loaded["updated"])
+            if fleet is None:
+                self.assertEqual(estimate_text(city), f"at least {floor:,}")
+            else:
+                self.assertEqual(estimate_text(city), f"{fleet:,}")
         pending = {item["city"] for item in loaded["not_operating"]}
-        self.assertEqual(pending, {"Las Vegas", "Jacksonville", "Phoenix"})
+        self.assertTrue(pending.isdisjoint(names))
+        for item in loaded["not_operating"]:
+            self.assertTrue(item["city"])
+            self.assertIn(item["status"], STATUS_LABELS)
 
     def test_missing_estimate_stays_unpublished(self):
         loaded = normalize({
@@ -115,30 +130,43 @@ class TeslaCityTests(unittest.TestCase):
         self.assertNotIn("researcher_note", city)
         self.assertEqual(loaded["updated"], "2026-12-12")
 
-    def test_city_history_starts_on_dec_12_without_backfill(self):
+    def test_city_history_matches_the_city_file(self):
+        loaded = load_cities(PATH)
         rows = load_city_history(HISTORY_PATH)
-        self.assertEqual({row["date"] for row in rows}, {"2026-12-12"})
-        by_city = {row["city"]: row for row in rows}
-        self.assertEqual(set(by_city), {
-            "Austin", "Bay Area", "Dallas", "Fort Worth", "Houston",
-            "Miami", "Orlando", "San Antonio", "Tampa",
-        })
-        self.assertEqual(by_city["Austin"]["est_fleet"], 1097)
-        self.assertEqual(by_city["Austin"]["cybercab"], 899)
-        self.assertEqual(by_city["Austin"]["model_y"], 198)
-        self.assertEqual(by_city["Houston"]["cybercab"], 0)
-        self.assertEqual(by_city["Houston"]["model_y"], 178)
-        self.assertIsNone(by_city["Miami"]["cybercab"])
-        self.assertIsNone(by_city["Miami"]["model_y"])
-        self.assertEqual(by_city["Orlando"]["est_fleet"], 15)
-        self.assertEqual(by_city["Orlando"]["quality"], "floor")
-        self.assertTrue(by_city["Austin"]["source_url"].startswith("https://"))
-        vehicles = ROOT_VEHICLES = Path(__file__).resolve().parent.parent / "assets" / "vehicles"
-        self.assertTrue((vehicles / "cybercab-cartoon.png").is_file())
-        self.assertTrue((vehicles / "model-y-cartoon.png").is_file())
-        self.assertFalse((vehicles / "credits.json").exists())
-        self.assertFalse((vehicles / "cybercab.jpg").exists())
-        self.assertFalse((vehicles / "model-y.jpg").exists())
+        self.assertTrue(rows)
+        operating = {city["city"] for city in loaded["cities"]}
+        seen = set()
+        for row in rows:
+            self.assertIn(row["city"], operating)
+            self.assertTrue(_iso_date(row["date"]))
+            self.assertGreaterEqual(row["date"], HISTORY_START)
+            self.assertLessEqual(row["date"], loaded["updated"])
+            self.assertNotIn((row["date"], row["city"]), seen)
+            seen.add((row["date"], row["city"]))
+            self.assertIsInstance(row["est_fleet"], int)
+            self.assertGreaterEqual(row["est_fleet"], 0)
+            self.assertIn(row["quality"], HISTORY_QUALITIES)
+            self.assertTrue(row["source_name"])
+            self.assertTrue(row["source_url"].startswith("https://"))
+            cab, model_y = row["cybercab"], row["model_y"]
+            self.assertEqual(cab is None, model_y is None)
+            if cab is not None:
+                self.assertGreaterEqual(cab, 0)
+                self.assertGreaterEqual(model_y, 0)
+                self.assertEqual(cab + model_y, row["est_fleet"])
+        latest = latest_by_city(rows)
+        self.assertEqual(max(row["date"] for row in rows), loaded["updated"])
+        for city in loaded["cities"]:
+            if not has_estimate(city):
+                continue
+            row = latest[city["city"]]
+            self.assertEqual(row["date"], loaded["updated"])
+            if row["quality"] == "floor":
+                self.assertIsNone(city["est_fleet"])
+                self.assertEqual(city["est_fleet_min"], row["est_fleet"])
+            else:
+                self.assertEqual(city["est_fleet"], row["est_fleet"])
+                self.assertIsNone(city["est_fleet_min"])
 
     def test_all_cities_selection_is_exclusive(self):
         self.assertEqual(normalize_city_selection([], [ALL_CITIES]), [ALL_CITIES])
@@ -158,36 +186,93 @@ class TeslaCityTests(unittest.TestCase):
     def test_dallas_region_is_not_added_to_fort_worth(self):
         cities = load_cities(PATH)["cities"]
         history = load_city_history(HISTORY_PATH)
+        latest = latest_by_city(history)
+        dallas = latest["Dallas"]
+        worth = latest["Fort Worth"]
         chosen = [city for city in cities if city["city"] in ("Dallas", "Fort Worth")]
         totals = selection_totals(chosen, history)
-        self.assertEqual(totals["total"], 533)
-        self.assertEqual(totals["excluded"], ["Fort Worth"])
-        self.assertEqual(totals["cybercab"], 299)
-        self.assertEqual(totals["model_y"], 234)
-        self.assertFalse(totals["is_floor"])
+        if dallas["quality"] == "region_assignment":
+            self.assertEqual(totals["excluded"], ["Fort Worth"])
+            self.assertEqual(totals["total"], dallas["est_fleet"])
+            self.assertNotIn("Fort Worth", totals["included"])
+            self.assertEqual(totals["cybercab"], dallas["cybercab"])
+            self.assertEqual(totals["model_y"], dallas["model_y"])
+        else:
+            self.assertEqual(totals["excluded"], [])
+            self.assertEqual(totals["total"], dallas["est_fleet"] + worth["est_fleet"])
 
-    def test_a_floor_makes_the_sum_a_lower_bound_and_blocks_a_partial_split(self):
-        cities = load_cities(PATH)["cities"]
-        history = load_city_history(HISTORY_PATH)
-        chosen = [city for city in cities if city["city"] in ("Austin", "Orlando")]
-        totals = selection_totals(chosen, history)
-        self.assertEqual(totals["total"], 1112)
+    def test_a_floor_makes_the_sum_a_lower_bound_and_a_missing_split_stays_partial(self):
+        cities = [
+            {"city": "Austin"},
+            {"city": "Orlando"},
+        ]
+        history = [
+            {"date": "2026-12-13", "city": "Austin", "est_fleet": 10, "cybercab": 7, "model_y": 3, "quality": "region_assignment"},
+            {"date": "2026-12-13", "city": "Orlando", "est_fleet": 4, "cybercab": None, "model_y": None, "quality": "floor"},
+        ]
+        totals = selection_totals(cities, history)
+        self.assertEqual(totals["total"], 14)
         self.assertTrue(totals["is_floor"])
-        self.assertEqual(totals["cybercab"], 899)
+        self.assertEqual(totals["cybercab"], 7)
         self.assertTrue(totals["cybercab_partial"])
+        self.assertEqual(totals["model_y"], 3)
+        self.assertTrue(totals["model_y_partial"])
 
-    def test_other_operator_counts_are_cited_and_fort_worth_has_none(self):
+        dallas_region = [
+            {"date": "2026-12-13", "city": "Dallas", "est_fleet": 100, "cybercab": 60, "model_y": 40, "quality": "region_assignment"},
+            {"date": "2026-12-13", "city": "Fort Worth", "est_fleet": 9, "cybercab": None, "model_y": None, "quality": "in_service"},
+        ]
+        excluded = selection_totals([{"city": "Dallas"}, {"city": "Fort Worth"}], dallas_region)
+        self.assertEqual(excluded["total"], 100)
+        self.assertEqual(excluded["excluded"], ["Fort Worth"])
+        self.assertEqual(excluded["cybercab"], 60)
+
+        separate = [
+            {"date": "2026-12-13", "city": "Dallas", "est_fleet": 100, "cybercab": None, "model_y": None, "quality": "in_service"},
+            {"date": "2026-12-13", "city": "Fort Worth", "est_fleet": 9, "cybercab": None, "model_y": None, "quality": "in_service"},
+        ]
+        added = selection_totals([{"city": "Dallas"}, {"city": "Fort Worth"}], separate)
+        self.assertEqual(added["excluded"], [])
+        self.assertEqual(added["total"], 109)
+
+    def test_other_operator_counts_are_cited_and_national_is_not_a_city_sum(self):
+        loaded = load_cities(PATH)
+        known = {city["city"] for city in loaded["cities"]}
+        known.update(item["city"] for item in loaded["not_operating"])
         rows = load_operator_estimates(OPERATOR_PATH)
-        austin = [row for row in rows if row["city"] == "Austin" and row["operator"] == "Waymo"]
-        self.assertEqual(len(austin), 1)
-        self.assertEqual(austin[0]["est_fleet"], 288)
-        self.assertTrue(austin[0]["source_url"].startswith("https://"))
-        self.assertEqual(austin[0]["as_of"], "2026-12-12")
-        self.assertFalse(any(row["city"] == "Fort Worth" for row in rows))
-        self.assertTrue(any(row["city"] == "Bay Area" and row["operator"] == "Zoox" for row in rows))
-        national = {(row["operator"], row["est_fleet"]) for row in rows if row["city"] == "All"}
-        self.assertIn(("Waymo", 4781), national)
-        self.assertIn(("Zoox", 99), national)
+        self.assertTrue(rows)
+        seen = set()
+        city_sums = {}
+        national = {}
+        for row in rows:
+            self.assertTrue(row["city"] == "All" or row["city"] in known)
+            self.assertIn(row["operator"], OTHER_OPERATORS)
+            self.assertNotEqual(row["operator"], "Tesla")
+            self.assertTrue(_iso_date(row["date"]))
+            self.assertGreaterEqual(row["date"], HISTORY_START)
+            self.assertTrue(_iso_date(row["as_of"]))
+            self.assertIsInstance(row["est_fleet"], int)
+            self.assertGreaterEqual(row["est_fleet"], 0)
+            self.assertIn(row["quality"], OPERATOR_QUALITIES)
+            self.assertTrue(row["source_name"])
+            self.assertTrue(row["source_url"].startswith("https://"))
+            key = (row["date"], row["city"], row["operator"])
+            self.assertNotIn(key, seen)
+            seen.add(key)
+            bucket = national if row["city"] == "All" else city_sums
+            bucket[(row["date"], row["operator"])] = bucket.get((row["date"], row["operator"]), 0) + row["est_fleet"]
+        self.assertTrue(national)
+        for key, total in national.items():
+            if key in city_sums:
+                self.assertNotEqual(total, city_sums[key])
+
+    def test_header_cartoons_are_local_drawings(self):
+        vehicles = Path(__file__).resolve().parent.parent / "assets" / "vehicles"
+        self.assertTrue((vehicles / "cybercab-cartoon.png").is_file())
+        self.assertTrue((vehicles / "model-y-cartoon.png").is_file())
+        self.assertFalse((vehicles / "credits.json").exists())
+        self.assertFalse((vehicles / "cybercab.jpg").exists())
+        self.assertFalse((vehicles / "model-y.jpg").exists())
 
     def test_seed_json_is_an_object(self):
         document = json.loads(PATH.read_text())
