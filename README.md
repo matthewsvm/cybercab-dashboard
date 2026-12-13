@@ -44,13 +44,14 @@ Per-city fleet counts are estimates. TxDMV registers Tesla Robotaxi as one state
 
 ### How to update
 
-1. Check public sources (Tesla posts, the Robotaxi app map, reputable news, and community trackers such as [Robotaxi Tracker](https://robotaxitracker.com/) and its [vehicle-info file](https://robotaxitracker.com/data/tesla-robotaxi-fleet.json)).
+1. Check public sources (Tesla posts, the Robotaxi app map, reputable news, and community trackers such as [Robotaxi Tracker](https://robotaxitracker.com/) and its [vehicle-info file](https://robotaxitracker.com/data/tesla-robotaxi-fleet.json)). That file is the region lookup. It sometimes refuses automated clients. When it loads, use it for the Texas region total and the Cybercab / Model Y split. When it does not, read **Operator data** on the public city page and leave `cybercab` and `model_y` empty. Do not copy the previous day's split forward.
 2. Edit `data/tesla_cities.json`. One object per city that is actually in service. Cities that are only announced stay in `not_operating`.
 3. Set `updated` to the day you edited the file.
 4. For a point estimate, set `est_fleet` to a whole number and leave `est_fleet_min` null. For a published floor such as "15+", leave `est_fleet` null and set `est_fleet_min`.
 5. Always set `est_source_name`, `est_source_url`, and `est_as_of` (`YYYY-MM-DD`) when either number is set. Say what was counted in `est_label` and `notes` (registered VINs assigned to a region, in-service tracker count, and so on).
-6. Append that day's row for every operating city to `data/tesla_city_history.csv`. Do not edit or delete older rows.
-7. Commit both files. A research pass can do this just before the daily fleet snapshot. The snapshot job will not overwrite them.
+6. Append that day's row for every operating city to `data/tesla_city_history.csv`. Do not edit or delete older rows. In-service counts for cities without their own region label come from the homepage city switcher. A trailing plus, such as `15+`, is `quality` `floor`. The Fort Worth page's operator-data cell repeats the Dallas-Fort Worth VIN total. Fort Worth's own row is the switcher or tracker-minimum count, not that combined number.
+7. Append the same morning's other-operator rows to `data/city_operator_estimates.csv`, including one `city` `All` row when a page publishes a company-wide figure. Do not sum the city rows to invent that national figure.
+8. Commit the files. A research pass can do this just before the daily fleet snapshot. The snapshot job will not overwrite them. `scripts/test_tesla_cities.py` checks shape, sources, and invariants such as "do not add Fort Worth to a Dallas region row." It does not pin a day's counts, so a new morning does not need a test edit.
 
 The header cartoons are `assets/vehicles/cybercab-cartoon.png` and `assets/vehicles/model-y-cartoon.png`. They were drawn for this app. The white backdrop is removed so the drawings sit on the page background. They do not need a photo credit.
 
@@ -73,13 +74,13 @@ date,city,est_fleet,cybercab,model_y,source_name,source_url,quality
 | `date` | The morning of the update, `YYYY-MM-DD`. This is the chart's x-axis. History on file starts `2026-12-12`. Do not backfill earlier days. |
 | `city` | The `city` value from `data/tesla_cities.json`, such as `Austin` or `Bay Area`. Not `Austin, TX`. |
 | `est_fleet` | Whole number, or empty when no public figure exists. For a published floor such as `15+`, put the floor here and set `quality` to `floor`. |
-| `cybercab` | Whole number only when that source splits Cybercab out. Empty when it does not. `0` is a real zero. |
-| `model_y` | Same rule as `cybercab`. |
+| `cybercab` | Whole number only when that morning's source splits Cybercab out. Empty when it does not. Do not reuse an older split. `0` is a real zero. When both model columns are filled, they add up to `est_fleet`. |
+| `model_y` | Same rule as `cybercab`. Fill both columns or neither. |
 | `source_name` | Short name of the public source. |
 | `source_url` | `https://` link for that figure. |
 | `quality` | `region_assignment`, `in_service`, `supervised`, or `floor`. `floor` means `est_fleet` is a lower bound, shown as "at least N". |
 
-The first row already in the file, which a later morning copies in shape:
+One existing row, which shows the shape. Its counts are that morning's figures, not a target for later days:
 
 ```
 2026-12-12,Austin,1097,899,198,Robotaxi Tracker Tesla vehicle-info file,https://robotaxitracker.com/data/tesla-robotaxi-fleet.json,region_assignment
