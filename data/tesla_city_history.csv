@@ -35,3 +35,12 @@ date,city,est_fleet,cybercab,model_y,source_name,source_url,quality
 2026-12-17,Orlando,13,,,Robotaxi Tracker,https://robotaxitracker.com/?provider=tesla&city=orlando,floor
 2026-12-17,San Antonio,110,0,110,Robotaxi Tracker Tesla vehicle-info file,https://robotaxitracker.com/data/tesla-robotaxi-fleet.json,region_assignment
 2026-12-17,Tampa,29,,,Robotaxi Tracker,https://robotaxitracker.com/?provider=tesla&city=tampa,in_service
+2026-12-18,Austin,1100,902,198,Robotaxi Tracker Tesla vehicle-info file,https://robotaxitracker.com/data/tesla-robotaxi-fleet.json,region_assignment
+2026-12-18,Bay Area,839,,,Robotaxi Tracker,https://robotaxitracker.com/?provider=tesla&city=bay_area,supervised
+2026-12-18,Dallas,683,449,234,Robotaxi Tracker Tesla vehicle-info file,https://robotaxitracker.com/data/tesla-robotaxi-fleet.json,region_assignment
+2026-12-18,Fort Worth,63,,,Robotaxi Tracker,https://robotaxitracker.com/?provider=tesla&city=fort-worth,in_service
+2026-12-18,Houston,178,0,178,Robotaxi Tracker Tesla vehicle-info file,https://robotaxitracker.com/data/tesla-robotaxi-fleet.json,region_assignment
+2026-12-18,Miami,260,218,42,Robotaxi Tracker,https://robotaxitracker.com/?provider=tesla&city=miami,in_service
+2026-12-18,Orlando,11,,,Robotaxi Tracker,https://robotaxitracker.com/?provider=tesla,floor
+2026-12-18,San Antonio,110,0,110,Robotaxi Tracker Tesla vehicle-info file,https://robotaxitracker.com/data/tesla-robotaxi-fleet.json,region_assignment
+2026-12-18,Tampa,29,,,Robotaxi Tracker,https://robotaxitracker.com/?provider=tesla&city=tampa,in_service
