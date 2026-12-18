@@ -696,8 +696,8 @@ date,operator,model,count,operator_total,source,quality
 2026-12-18,Waymo,Jaguar I-PACE,934,1608,TxDMV TxMCCS VIN prefixes; fleet_size cross-check fsddb.com/robotaxi.json,exact
 2026-12-18,Waymo,Zeekr RT,674,1608,TxDMV TxMCCS VIN prefixes; fleet_size cross-check fsddb.com/robotaxi.json,exact
 2026-12-18,Avride,Hyundai Ioniq 5,344,344,TxDMV TxMCCS VIN prefixes; fleet_size cross-check fsddb.com/robotaxi.json,exact
-2026-12-18,Zoox,Zoox,130,176,TxDMV TxMCCS VIN prefixes; fleet_size cross-check fsddb.com/robotaxi.json,exact
-2026-12-18,Zoox,Toyota Highlander,46,176,TxDMV TxMCCS VIN prefixes; fleet_size cross-check fsddb.com/robotaxi.json,exact
+2026-12-18,Zoox,Zoox,158,204,fsddb.com/robotaxi.json (mirrors TxDMV TxMCCS),exact
+2026-12-18,Zoox,Toyota Highlander,46,204,fsddb.com/robotaxi.json (mirrors TxDMV TxMCCS),exact
 2026-12-18,Nuro,Lucid Gravity,26,47,TxDMV TxMCCS VIN prefixes; fleet_size cross-check fsddb.com/robotaxi.json,exact
 2026-12-18,Nuro,Toyota Prius,21,47,TxDMV TxMCCS VIN prefixes; fleet_size cross-check fsddb.com/robotaxi.json,exact
 2026-12-18,May Mobility,Toyota Sienna,22,22,TxDMV TxMCCS VIN prefixes; fleet_size cross-check fsddb.com/robotaxi.json,exact
