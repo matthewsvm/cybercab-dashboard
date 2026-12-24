@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "updated": "2026-12-23",
+  "updated": "2026-12-24",
   "description": "Tesla Robotaxi cities with public service. est_fleet is an estimate, never a TxDMV city count. Leave est_fleet and est_fleet_min null when no public figure exists. The daily fleet collector does not write this file.",
-  "overview_note": "Do not add these figures together. Austin, Dallas, Houston, and San Antonio are Tesla's own region labels on Texas-registered VINs, and the Dallas label includes Fort Worth. The vehicle-info JSON file itself refused access on Dec 23, 2026 (HTTP 403, automated access not permitted), so these region counts and their Dec 23, 2026 date come from the Tesla VIN lookup shown on Robotaxi Tracker's city pages, and the Cybercab / Model Y split is left empty. Those four Texas region counts add to 2,360 (Austin 1,262 + Dallas-Fort Worth 810 + Houston 178 + San Antonio 110), while the Dec 23, 2026 TxDMV registry lists 2,862 Tesla vehicles, so 502 Texas registry VINs are not assigned to a tracked city in the lookup, up from 112 unassigned on Dec 21. Tesla added a net 416 Cybercabs to the registry on Dec 23 (2,128 Cybercabs), so the lookup appears to lag the registry. Austin is 1,262, Dallas-Fort Worth is 810, Houston is 178, and San Antonio is 110. Fort Worth, Miami, Tampa, and Orlando use Robotaxi Tracker's in-service counts from its Dec 23, 2026 Tesla dashboard, a different kind of number. The Bay Area figure is the supervised count on Robotaxi Tracker's Tesla Bay Area dashboard as of Dec 23, 2026. AVwhere listed the same nine public Tesla Robotaxi cities on Dec 23, 2026; Las Vegas, Jacksonville, and Phoenix remain announced, not operating.",
+  "overview_note": "Do not add these figures together. Austin, Dallas, Houston, and San Antonio are Tesla's own region labels on Texas-registered VINs, and the Dallas label includes Fort Worth. Robotaxi Tracker's vehicle-info JSON file refused access again on Dec 24, 2026 (HTTP 403), and on Dec 24 its pages said fleet data, sightings and Tesla's region assignments were unavailable, so no newer Texas region count was published. Those four Texas region counts add to 2,360 (Austin 1,262 + Dallas-Fort Worth 810 + Houston 178 + San Antonio 110), while the Dec 24, 2026 TxDMV registry lists 2,862 Tesla vehicles, so 502 Texas registry VINs are not assigned to a tracked city in the lookup, the same gap as Dec 23; the lookup still lags the registry. Those four are carried forward from Dec 23, 2026. Fort Worth, Miami, Tampa, Orlando, and the Bay Area use Robotaxi Tracker in-service or supervised counts as reported by AI Shift News from a Dec 24, 2026 read of Robotaxi Tracker: Miami 280, Bay Area 845 supervised, Tampa 28, Fort Worth 63, and Orlando at least 10. Robotaxi Status still listed the same nine launched Tesla Robotaxi service areas on Dec 24, 2026; Las Vegas, Jacksonville, and Phoenix remain announced, not operating.",
   "not_operating": [
     {
       "city": "Las Vegas",
@@ -55,7 +55,7 @@
       "est_source_name": "Robotaxi Tracker city page (Tesla VIN lookup)",
       "est_source_url": "https://robotaxitracker.com/cities/austin",
       "est_as_of": "2026-12-23",
-      "notes": "1,262 Texas-registered VINs are labeled Austin in the Tesla VIN lookup on Robotaxi Tracker's Austin city page, dated Dec 23, 2026, up from 1,253 on Dec 21. That is a region assignment of registered vehicles, not cars giving rides that day. The vehicle-info JSON file itself refused access on Dec 23, 2026 (HTTP 403, automated access not permitted), so these region counts and their Dec 23, 2026 date come from the Tesla VIN lookup shown on Robotaxi Tracker's city pages, and the Cybercab / Model Y split is left empty. Those four Texas region counts add to 2,360 (Austin 1,262 + Dallas-Fort Worth 810 + Houston 178 + San Antonio 110), while the Dec 23, 2026 TxDMV registry lists 2,862 Tesla vehicles, so 502 Texas registry VINs are not assigned to a tracked city in the lookup, up from 112 unassigned on Dec 21. Tesla added a net 416 Cybercabs to the registry on Dec 23 (2,128 Cybercabs), so the lookup appears to lag the registry. The Austin dashboard's in-service count was 886 on Dec 23, 2026 (633 Cybercab, 253 Model Y), and the city page showed 802 seen locally. On Nov 30, 2026 Tesla board member Kimbal Musk said Tesla had 700 cars on the road in Austin (TeslaNorth, via The Robotaxi Report: https://therobotaxireport.com/news/tesla-kimbal-musk-robotaxi-fleet-austin-dallas). Public Cybercab rides began Sept 3, 2026 according to NHTSA AQ26002, as cited by Tesla News Wire; Robotaxi Tracker dates that opening Sept 4, 2026."
+      "notes": "1,262 Texas-registered VINs are labeled Austin in the Tesla VIN lookup on Robotaxi Tracker's Austin city page, dated Dec 23, 2026, up from 1,253 on Dec 21. That is a region assignment of registered vehicles, not cars giving rides that day. The vehicle-info JSON file itself refused access on Dec 23, 2026 (HTTP 403, automated access not permitted), so these region counts and their Dec 23, 2026 date come from the Tesla VIN lookup shown on Robotaxi Tracker's city pages, and the Cybercab / Model Y split is left empty. Those four Texas region counts add to 2,360 (Austin 1,262 + Dallas-Fort Worth 810 + Houston 178 + San Antonio 110), while the Dec 23, 2026 TxDMV registry lists 2,862 Tesla vehicles, so 502 Texas registry VINs are not assigned to a tracked city in the lookup, up from 112 unassigned on Dec 21. Tesla added a net 416 Cybercabs to the registry on Dec 23 (2,128 Cybercabs), so the lookup appears to lag the registry. The Austin dashboard's in-service count was 886 on Dec 23, 2026 (633 Cybercab, 253 Model Y), and the city page showed 802 seen locally. On Nov 30, 2026 Tesla board member Kimbal Musk said Tesla had 700 cars on the road in Austin (TeslaNorth, via The Robotaxi Report: https://therobotaxireport.com/news/tesla-kimbal-musk-robotaxi-fleet-austin-dallas). Public Cybercab rides began Sept 3, 2026 according to NHTSA AQ26002, as cited by Tesla News Wire; Robotaxi Tracker dates that opening Sept 4, 2026. Carried forward on Dec 24, 2026 from the Dec 23, 2026 figure because no newer public figure was available. Robotaxi Tracker's vehicle-info JSON file refused access again on Dec 24, 2026 (HTTP 403), and on Dec 24 its pages said fleet data, sightings and Tesla's region assignments were unavailable, so no newer Texas region count was published. Those four Texas region counts add to 2,360 (Austin 1,262 + Dallas-Fort Worth 810 + Houston 178 + San Antonio 110), while the Dec 24, 2026 TxDMV registry lists 2,862 Tesla vehicles, so 502 Texas registry VINs are not assigned to a tracked city in the lookup, the same gap as Dec 23; the lookup still lags the registry."
     },
     {
       "id": "bay-area",
@@ -76,13 +76,13 @@
       "service_area_sq_mi_source_name": "Robotaxi Status",
       "service_area_sq_mi_source_url": "https://robotaxistatus.com/",
       "service_area_note": "Robotaxi Status listed 1,096 sq mi on Dec 12, 2026 and said the zone had not changed in the past year. Not a Tesla App measured 1,098.4 sq mi on Sept 29, 2026. Tesla has not published a figure.",
-      "est_fleet": 842,
+      "est_fleet": 845,
       "est_fleet_min": null,
       "est_label": "Supervised vehicles on Robotaxi Tracker",
-      "est_source_name": "Robotaxi Tracker",
-      "est_source_url": "https://robotaxitracker.com/?provider=tesla&city=bay_area",
-      "est_as_of": "2026-12-23",
-      "notes": "842 is the Tesla Bay Area supervised in-service count on Robotaxi Tracker's Tesla Bay Area dashboard on Dec 23, 2026 (838 on Dec 21). The Bay Area city page does not publish a Tesla city count. The national Tesla figure on the vehicles page is Texas plus Florida registrations and leaves this supervised fleet out. The tracker's methodology says Bay Area totals run high because it has no registry it uses to retire cars that have not been seen. These rides are supervised. Tesla News Wire, citing Electrek (Mar 25, 2026), reports that the CPUC said Tesla is not operating an autonomous-vehicle service in California. This number is not part of the Texas registry."
+      "est_source_name": "AI Shift News (Robotaxi Tracker read)",
+      "est_source_url": "https://aishiftnews.ca/robotaxi-radar/",
+      "est_as_of": "2026-12-24",
+      "notes": "845 is the Tesla Bay Area supervised count reported by AI Shift News (https://aishiftnews.ca/robotaxi-radar/), citing an owner browser read of Robotaxi Tracker last checked Dec 24, 2026, which lists 845 supervised Bay Area vehicles (842 on Robotaxi Tracker's Tesla Bay Area dashboard on Dec 23). Robotaxi Tracker's own dashboard and city pages showed fleet data as unavailable on Dec 24, 2026. The Bay Area city page does not publish a Tesla city count. The national Tesla figure on the vehicles page is Texas plus Florida registrations and leaves this supervised fleet out. The tracker's methodology says Bay Area totals run high because it has no registry it uses to retire cars that have not been seen. These rides are supervised. Tesla News Wire, citing Electrek (Mar 25, 2026), reports that the CPUC said Tesla is not operating an autonomous-vehicle service in California. This number is not part of the Texas registry."
     },
     {
       "id": "dallas",
@@ -109,7 +109,7 @@
       "est_source_name": "Robotaxi Tracker city page (Tesla VIN lookup)",
       "est_source_url": "https://robotaxitracker.com/cities/dallas",
       "est_as_of": "2026-12-23",
-      "notes": "810 Texas-registered VINs are labeled Dallas in the Tesla VIN lookup on Robotaxi Tracker's Dallas city page, dated Dec 23, 2026, up from 793 on Dec 21. The page says Dallas-Fort Worth combined. Fort Worth cars are filed under Dallas, so do not add Fort Worth's separate in-service count (63 on Dec 23). The vehicle-info JSON file itself refused access on Dec 23, 2026 (HTTP 403, automated access not permitted), so these region counts and their Dec 23, 2026 date come from the Tesla VIN lookup shown on Robotaxi Tracker's city pages, and the Cybercab / Model Y split is left empty. Those four Texas region counts add to 2,360 (Austin 1,262 + Dallas-Fort Worth 810 + Houston 178 + San Antonio 110), while the Dec 23, 2026 TxDMV registry lists 2,862 Tesla vehicles, so 502 Texas registry VINs are not assigned to a tracked city in the lookup, up from 112 unassigned on Dec 21. Tesla added a net 416 Cybercabs to the registry on Dec 23 (2,128 Cybercabs), so the lookup appears to lag the registry. The Dallas dashboard's in-service count was 379 on Dec 23, 2026, and the city page showed 241 seen locally. On Nov 30, 2026 Kimbal Musk said Tesla had put about 1,000 cars in Dallas (TeslaNorth, via The Robotaxi Report); that is not the estimate shown here. Public Cybercab rides in Dallas began Nov 19, 2026."
+      "notes": "810 Texas-registered VINs are labeled Dallas in the Tesla VIN lookup on Robotaxi Tracker's Dallas city page, dated Dec 23, 2026, up from 793 on Dec 21. The page says Dallas-Fort Worth combined. Fort Worth cars are filed under Dallas, so do not add Fort Worth's separate in-service count (63 on Dec 23). The vehicle-info JSON file itself refused access on Dec 23, 2026 (HTTP 403, automated access not permitted), so these region counts and their Dec 23, 2026 date come from the Tesla VIN lookup shown on Robotaxi Tracker's city pages, and the Cybercab / Model Y split is left empty. Those four Texas region counts add to 2,360 (Austin 1,262 + Dallas-Fort Worth 810 + Houston 178 + San Antonio 110), while the Dec 23, 2026 TxDMV registry lists 2,862 Tesla vehicles, so 502 Texas registry VINs are not assigned to a tracked city in the lookup, up from 112 unassigned on Dec 21. Tesla added a net 416 Cybercabs to the registry on Dec 23 (2,128 Cybercabs), so the lookup appears to lag the registry. The Dallas dashboard's in-service count was 379 on Dec 23, 2026, and the city page showed 241 seen locally. On Nov 30, 2026 Kimbal Musk said Tesla had put about 1,000 cars in Dallas (TeslaNorth, via The Robotaxi Report); that is not the estimate shown here. Public Cybercab rides in Dallas began Nov 19, 2026. Carried forward on Dec 24, 2026 from the Dec 23, 2026 figure because no newer public figure was available. Robotaxi Tracker's vehicle-info JSON file refused access again on Dec 24, 2026 (HTTP 403), and on Dec 24 its pages said fleet data, sightings and Tesla's region assignments were unavailable, so no newer Texas region count was published. Those four Texas region counts add to 2,360 (Austin 1,262 + Dallas-Fort Worth 810 + Houston 178 + San Antonio 110), while the Dec 24, 2026 TxDMV registry lists 2,862 Tesla vehicles, so 502 Texas registry VINs are not assigned to a tracked city in the lookup, the same gap as Dec 23; the lookup still lags the registry."
     },
     {
       "id": "houston",
@@ -136,7 +136,7 @@
       "est_source_name": "Robotaxi Tracker city page (Tesla VIN lookup)",
       "est_source_url": "https://robotaxitracker.com/cities/houston",
       "est_as_of": "2026-12-23",
-      "notes": "178 Texas-registered VINs are labeled Houston in the Tesla VIN lookup on Robotaxi Tracker's Houston city page, dated Dec 23, 2026, unchanged from Dec 21. The vehicle-info JSON file itself refused access on Dec 23, 2026 (HTTP 403, automated access not permitted), so these region counts and their Dec 23, 2026 date come from the Tesla VIN lookup shown on Robotaxi Tracker's city pages, and the Cybercab / Model Y split is left empty. Those four Texas region counts add to 2,360 (Austin 1,262 + Dallas-Fort Worth 810 + Houston 178 + San Antonio 110), while the Dec 23, 2026 TxDMV registry lists 2,862 Tesla vehicles, so 502 Texas registry VINs are not assigned to a tracked city in the lookup, up from 112 unassigned on Dec 21. Tesla added a net 416 Cybercabs to the registry on Dec 23 (2,128 Cybercabs), so the lookup appears to lag the registry. No public Cybercab service has been announced here. The Houston dashboard's in-service count was 163 on Dec 23, 2026, and the city page showed 89 seen locally."
+      "notes": "178 Texas-registered VINs are labeled Houston in the Tesla VIN lookup on Robotaxi Tracker's Houston city page, dated Dec 23, 2026, unchanged from Dec 21. The vehicle-info JSON file itself refused access on Dec 23, 2026 (HTTP 403, automated access not permitted), so these region counts and their Dec 23, 2026 date come from the Tesla VIN lookup shown on Robotaxi Tracker's city pages, and the Cybercab / Model Y split is left empty. Those four Texas region counts add to 2,360 (Austin 1,262 + Dallas-Fort Worth 810 + Houston 178 + San Antonio 110), while the Dec 23, 2026 TxDMV registry lists 2,862 Tesla vehicles, so 502 Texas registry VINs are not assigned to a tracked city in the lookup, up from 112 unassigned on Dec 21. Tesla added a net 416 Cybercabs to the registry on Dec 23 (2,128 Cybercabs), so the lookup appears to lag the registry. No public Cybercab service has been announced here. The Houston dashboard's in-service count was 163 on Dec 23, 2026, and the city page showed 89 seen locally. Carried forward on Dec 24, 2026 from the Dec 23, 2026 figure because no newer public figure was available. Robotaxi Tracker's vehicle-info JSON file refused access again on Dec 24, 2026 (HTTP 403), and on Dec 24 its pages said fleet data, sightings and Tesla's region assignments were unavailable, so no newer Texas region count was published. Those four Texas region counts add to 2,360 (Austin 1,262 + Dallas-Fort Worth 810 + Houston 178 + San Antonio 110), while the Dec 24, 2026 TxDMV registry lists 2,862 Tesla vehicles, so 502 Texas registry VINs are not assigned to a tracked city in the lookup, the same gap as Dec 23; the lookup still lags the registry."
     },
     {
       "id": "miami",
@@ -157,13 +157,13 @@
       "service_area_sq_mi_source_name": "Robotaxi Tracker",
       "service_area_sq_mi_source_url": "https://robotaxitracker.com/news/tesla-robotaxi-expands-miami-to-miami-beach",
       "service_area_note": "Robotaxi Tracker measured 124.6 sq mi on Tesla's Dec 7, 2026 app map. Robotaxi Status listed 125 sq mi on Dec 12, 2026. Tesla has not published a figure. The cached polygon is from Sep 10, 2026.",
-      "est_fleet": 279,
+      "est_fleet": 280,
       "est_fleet_min": null,
       "est_label": "In-service vehicles on Robotaxi Tracker",
-      "est_source_name": "Robotaxi Tracker",
-      "est_source_url": "https://robotaxitracker.com/?provider=tesla&city=miami",
-      "est_as_of": "2026-12-23",
-      "notes": "279 is Robotaxi Tracker's in-service count for Miami on its Tesla dashboard on Dec 23, 2026, Model Y and Cybercab together (275 on Dec 21). The dashboard's monthly table for Dec 23 splits it as 48 Model Y and 231 Cybercab. The Miami city page showed 130 seen locally. It is not a Florida registration total. The Miami city page's Tesla VIN lookup, dated Dec 23, 2026, shows 537, and those are not this estimate. Public Cybercab rides in Miami began Dec 10, 2026 (Teslarati)."
+      "est_source_name": "AI Shift News (Robotaxi Tracker read)",
+      "est_source_url": "https://aishiftnews.ca/robotaxi-radar/",
+      "est_as_of": "2026-12-24",
+      "notes": "280 is the Miami unsupervised in-service count reported by AI Shift News (https://aishiftnews.ca/robotaxi-radar/), citing an owner browser read of Robotaxi Tracker last checked Dec 24, 2026 (279 on Robotaxi Tracker's Tesla dashboard on Dec 23). Robotaxi Tracker's own dashboard and city pages showed fleet data and sightings as unavailable on Dec 24, 2026, so the Cybercab / Model Y split is left empty. It is not a Florida registration total. Public Cybercab rides in Miami began Dec 10, 2026 (Teslarati)."
     },
     {
       "id": "orlando",
@@ -187,10 +187,10 @@
       "est_fleet": null,
       "est_fleet_min": 10,
       "est_label": "In-service floor on Robotaxi Tracker",
-      "est_source_name": "Robotaxi Tracker",
-      "est_source_url": "https://robotaxitracker.com/?provider=tesla&city=orlando",
-      "est_as_of": "2026-12-23",
-      "notes": "Robotaxi Tracker's Tesla Orlando dashboard showed Orlando as 10+ in service on Dec 23, 2026 (10+ on Dec 21). The dashboard's headline says 10+ and marks it an undercount with low confidence, and the Orlando city page showed 10 seen locally. Because the dashboard publishes it as a floor, it is shown as at least 10."
+      "est_source_name": "AI Shift News (Robotaxi Tracker read)",
+      "est_source_url": "https://aishiftnews.ca/robotaxi-radar/",
+      "est_as_of": "2026-12-24",
+      "notes": "Orlando is listed as 10 unsupervised in service by AI Shift News (https://aishiftnews.ca/robotaxi-radar/), citing an owner browser read of Robotaxi Tracker last checked Dec 24, 2026. Robotaxi Tracker's Tesla Orlando dashboard showed 10+ on Dec 23, 2026, marked as an undercount with low confidence, so it stays a floor of at least 10. Robotaxi Tracker's own pages showed fleet data as unavailable on Dec 24, 2026."
     },
     {
       "id": "tampa",
@@ -214,10 +214,10 @@
       "est_fleet": 28,
       "est_fleet_min": null,
       "est_label": "In-service vehicles on Robotaxi Tracker",
-      "est_source_name": "Robotaxi Tracker",
-      "est_source_url": "https://robotaxitracker.com/?provider=tesla&city=tampa",
-      "est_as_of": "2026-12-23",
-      "notes": "28 is Robotaxi Tracker's in-service count for Tampa on its Tesla dashboard on Dec 23, 2026, and the Tampa city page's 28 seen locally (29 on Dec 21). It is not a Florida registration count."
+      "est_source_name": "AI Shift News (Robotaxi Tracker read)",
+      "est_source_url": "https://aishiftnews.ca/robotaxi-radar/",
+      "est_as_of": "2026-12-24",
+      "notes": "28 is the Tampa unsupervised in-service count reported by AI Shift News (https://aishiftnews.ca/robotaxi-radar/), citing an owner browser read of Robotaxi Tracker last checked Dec 24, 2026, unchanged from Robotaxi Tracker's Tesla dashboard on Dec 23, 2026. Robotaxi Tracker's own pages showed fleet data as unavailable on Dec 24, 2026. It is not a Florida registration count."
     },
     {
       "id": "fort-worth",
@@ -241,10 +241,10 @@
       "est_fleet": 63,
       "est_fleet_min": null,
       "est_label": "In-service vehicles on Robotaxi Tracker. Not Tesla's Dallas region count.",
-      "est_source_name": "Robotaxi Tracker",
-      "est_source_url": "https://robotaxitracker.com/cities/fort-worth",
-      "est_as_of": "2026-12-23",
-      "notes": "Tesla's vehicle-info lookup does not publish a separate Fort Worth region. Those registered vehicles are inside the Dallas region count of 810 in the Tesla VIN lookup dated Dec 23, 2026. The Fort Worth page's Tesla VIN lookup repeats that combined 810. It is not a Fort Worth count. The 63 figure is the Dec 23, 2026 Tesla dashboard in-service count, which matches the Fort Worth city page's 63 seen locally. Do not add 63 to 810."
+      "est_source_name": "AI Shift News (Robotaxi Tracker read)",
+      "est_source_url": "https://aishiftnews.ca/robotaxi-radar/",
+      "est_as_of": "2026-12-24",
+      "notes": "Tesla's vehicle-info lookup does not publish a separate Fort Worth region. Those registered vehicles are inside the Dallas region count of 810 in the Tesla VIN lookup dated Dec 23, 2026. The 63 figure is the Fort Worth unsupervised in-service count reported by AI Shift News (https://aishiftnews.ca/robotaxi-radar/), citing an owner browser read of Robotaxi Tracker last checked Dec 24, 2026, unchanged from Dec 23, 2026. Do not add 63 to 810."
     },
     {
       "id": "san-antonio",
@@ -271,7 +271,7 @@
       "est_source_name": "Robotaxi Tracker city page (Tesla VIN lookup)",
       "est_source_url": "https://robotaxitracker.com/cities/san-antonio",
       "est_as_of": "2026-12-23",
-      "notes": "110 Texas-registered VINs are labeled San Antonio in the Tesla VIN lookup on Robotaxi Tracker's San Antonio city page, dated Dec 23, 2026, unchanged from Dec 21. The vehicle-info JSON file itself refused access on Dec 23, 2026 (HTTP 403, automated access not permitted), so these region counts and their Dec 23, 2026 date come from the Tesla VIN lookup shown on Robotaxi Tracker's city pages, and the Cybercab / Model Y split is left empty. Those four Texas region counts add to 2,360 (Austin 1,262 + Dallas-Fort Worth 810 + Houston 178 + San Antonio 110), while the Dec 23, 2026 TxDMV registry lists 2,862 Tesla vehicles, so 502 Texas registry VINs are not assigned to a tracked city in the lookup, up from 112 unassigned on Dec 21. Tesla added a net 416 Cybercabs to the registry on Dec 23 (2,128 Cybercabs), so the lookup appears to lag the registry. The San Antonio dashboard's in-service count was 66 on Dec 23, 2026, and the city page showed 36 seen locally. TechCrunch reported the public launch for 5 a.m. local time on Nov 9, 2026."
+      "notes": "110 Texas-registered VINs are labeled San Antonio in the Tesla VIN lookup on Robotaxi Tracker's San Antonio city page, dated Dec 23, 2026, unchanged from Dec 21. The vehicle-info JSON file itself refused access on Dec 23, 2026 (HTTP 403, automated access not permitted), so these region counts and their Dec 23, 2026 date come from the Tesla VIN lookup shown on Robotaxi Tracker's city pages, and the Cybercab / Model Y split is left empty. Those four Texas region counts add to 2,360 (Austin 1,262 + Dallas-Fort Worth 810 + Houston 178 + San Antonio 110), while the Dec 23, 2026 TxDMV registry lists 2,862 Tesla vehicles, so 502 Texas registry VINs are not assigned to a tracked city in the lookup, up from 112 unassigned on Dec 21. Tesla added a net 416 Cybercabs to the registry on Dec 23 (2,128 Cybercabs), so the lookup appears to lag the registry. The San Antonio dashboard's in-service count was 66 on Dec 23, 2026, and the city page showed 36 seen locally. TechCrunch reported the public launch for 5 a.m. local time on Nov 9, 2026. Carried forward on Dec 24, 2026 from the Dec 23, 2026 figure because no newer public figure was available. Robotaxi Tracker's vehicle-info JSON file refused access again on Dec 24, 2026 (HTTP 403), and on Dec 24 its pages said fleet data, sightings and Tesla's region assignments were unavailable, so no newer Texas region count was published. Those four Texas region counts add to 2,360 (Austin 1,262 + Dallas-Fort Worth 810 + Houston 178 + San Antonio 110), while the Dec 24, 2026 TxDMV registry lists 2,862 Tesla vehicles, so 502 Texas registry VINs are not assigned to a tracked city in the lookup, the same gap as Dec 23; the lookup still lags the registry."
     }
   ]
 }
