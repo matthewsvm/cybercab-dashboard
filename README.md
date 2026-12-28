@@ -38,7 +38,19 @@ The same fallback runs in `app.py` `load()`. California rows and map polygons ne
 
 ## Tesla cities
 
-The city picker defaults to **All cities**: the sum of the latest per-city Tesla estimates, not the Texas registry. **Texas (official TxDMV)** in the picker is the statewide registration series from `history.csv`, with its longer history. `data/tesla_cities.json` is the city table. It is separate from `history.csv`. An empty selection is All cities. Choosing one or more cities switches the top charts to those cities' rows in `data/tesla_city_history.csv`. The collector in `scripts/collect.py` does not write the city files, and the daily workflow does not regenerate them.
+The city picker defaults to **All cities**: a nationwide Tesla estimate. Since Dec 28, 2026, it is `max(Texas registry, Texas cities sum) + non-Texas cities`. **Texas (official TxDMV)** in the picker is the statewide registration series from `history.csv`, with its longer history. `data/tesla_cities.json` is the city table. It is separate from `history.csv`. An empty selection is All cities. Choosing one or more cities switches the top charts to those cities' rows in `data/tesla_city_history.csv`. The collector in `scripts/collect.py` does not write the city files, and the daily workflow does not regenerate them.
+
+### All cities formula change on Dec 28, 2026
+
+Before Dec 28, 2026, All cities was the sum of the per-city Tesla estimates. Starting Dec 28, 2026, the All cities metric card, the Tesla bar in Operator comparison, and the All cities estimate on the "Tesla fleet over time" chart use:
+
+`max(Texas registry, Texas cities sum) + non-Texas cities`
+
+Texas cities are those whose `state` in `data/tesla_cities.json` is `TX`. If a city has no state, Austin, Dallas, Fort Worth, Houston, and San Antonio are recognized as Texas cities. Every other operating city, including future non-Texas cities, is added to the non-Texas sum. Fort Worth is excluded from the Texas cities sum when Dallas's `region_assignment` is included. If any included city has `quality` `floor`, the total is shown as "at least N".
+
+When the Texas registry is larger, using it includes the Texas vehicles not assigned to a tracked city exactly once. When the Texas cities sum is equal or larger, that city sum is used. If a chart date has no registry count, the latest earlier registry count is used; if there is none, the Texas city sum is used. The Cybercab and Model Y cards continue to show only published per-city splits.
+
+On Dec 28, 2026: `max(2,862, 2,360) + 1,177 = 4,039` (at least). Texas cities were Austin 1,262 + Dallas 810 + Houston 178 + San Antonio 110 = 2,360. Non-Texas cities were Bay Area 846 + Miami 293 + Orlando at least 10 + Tampa 28 = 1,177. The previous formula gave at least 3,537 on the same data. The +502 difference is a methodology change, not a one-day fleet jump, and the chart marks that date. Earlier chart points and stored history rows keep the previous city-sum basis. Selecting individual cities still sums only the selected cities.
 
 Per-city fleet counts are estimates. TxDMV registers Tesla Robotaxi as one statewide operator. If you cannot find a public figure for a city, set both `est_fleet` and `est_fleet_min` to `null`. The app then shows "no public estimate". Do not invent a number, and do not split the Texas total across cities yourself.
 
@@ -51,7 +63,8 @@ Per-city fleet counts are estimates. TxDMV registers Tesla Robotaxi as one state
 5. Always set `est_source_name`, `est_source_url`, and `est_as_of` (`YYYY-MM-DD`) when either number is set. Say what was counted in `est_label` and `notes` (registered VINs assigned to a region, in-service tracker count, and so on).
 6. Append that day's row for every operating city to `data/tesla_city_history.csv`. Do not edit or delete older rows. In-service counts for cities without their own region label come from the homepage city switcher. A trailing plus, such as `15+`, is `quality` `floor`. The Fort Worth page's operator-data cell repeats the Dallas-Fort Worth VIN total. Fort Worth's own row is the switcher or tracker-minimum count, not that combined number.
 7. Append the same morning's other-operator rows to `data/city_operator_estimates.csv`, including one `city` `All` row when a page publishes a company-wide figure. Do not sum the city rows to invent that national figure.
-8. Commit the files. A research pass can do this just before the daily fleet snapshot. The snapshot job will not overwrite them. `scripts/test_tesla_cities.py` checks shape, sources, and invariants such as "do not add Fort Worth to a Dallas region row." It does not pin a day's counts, so a new morning does not need a test edit.
+8. When rewriting `overview_note` in `data/tesla_cities.json`, keep the note about the Dec 28, 2026 All cities formula change.
+9. Commit the files. A research pass can do this just before the daily fleet snapshot. The snapshot job will not overwrite them. `scripts/test_tesla_cities.py` checks shape, sources, and invariants such as "do not add Fort Worth to a Dallas region row." It does not pin a day's counts, so a new morning does not need a test edit.
 
 The header cartoons are `assets/vehicles/cybercab-cartoon.png` and `assets/vehicles/model-y-cartoon.png`. They were drawn for this app. The white backdrop is removed so the drawings sit on the page background. They do not need a photo credit.
 
@@ -88,13 +101,13 @@ One existing row, which shows the shape. Its counts are that morning's figures, 
 
 On the same morning, update that city's `est_fleet`, `est_fleet_min`, `est_label`, `est_source_name`, `est_source_url`, `est_as_of`, and `notes` in `data/tesla_cities.json`, and set `updated`. The city card reads the JSON. The charts read the CSV. A city with `quality` `floor` keeps `est_fleet` null and `est_fleet_min` set in the JSON, while the CSV stores the floor in `est_fleet`.
 
-Write both the Dallas and Fort Worth rows. Do not pre-sum them. Dallas's `region_assignment` count includes Fort Worth, and Fort Worth's own row is a separate `in_service` count. The All cities total adds the latest row for every operating city and drops Fort Worth when Dallas's region row is included. A `floor` row makes that total "at least N". Cybercab and Model Y are summed only where the row has a number; if some included cities leave the column empty, the card says "partly split".
+Write both the Dallas and Fort Worth rows. Do not pre-sum them. Dallas's `region_assignment` count includes Fort Worth, and Fort Worth's own row is a separate `in_service` count. The All cities total uses the latest row for every operating city and drops Fort Worth when Dallas's region row is included, then applies the formula described above. A `floor` row makes that total "at least N". Cybercab and Model Y are summed only where the row has a number; if some included cities leave the column empty, the card says "partly split".
 
-The All cities "Tesla fleet over time" chart sums `tesla_city_history.csv` by date and overlays Tesla's `operator_total` from `history.csv`, labeled "Texas official registry". The morning updater does not write that overlay. The existing Texas registry job does.
+The All cities "Tesla fleet over time" chart reads `tesla_city_history.csv` by date and overlays Tesla's `operator_total` from `history.csv`, labeled "Texas official registry". Before Dec 28, 2026, each estimate point is the sum of that day's city rows. From Dec 28, 2026, each point uses the larger of that day's Texas registry (or the latest earlier one) and that day's Texas city sum, plus that day's non-Texas cities. The morning updater does not write that overlay. The existing Texas registry job does.
 
 ### Other operators, per city
 
-`data/city_operator_estimates.csv` is what the operator comparison reads for other operators. Tesla is not in this file. A city chart uses that city's rows from `tesla_city_history.csv`. All cities uses the summed Tesla estimate against rows whose `city` is `All`. If those national rows are missing, the caption says so. Do not build the All cities comparison by adding the city rows: a cited company-wide figure is stored once, with `city` `All`. If a city has no row here, that city's chart shows Tesla alone and says there is no public per-city count for the other operators.
+`data/city_operator_estimates.csv` is what the operator comparison reads for other operators. Tesla is not in this file. A city chart uses that city's rows from `tesla_city_history.csv`. All cities uses the All cities Tesla estimate against rows whose `city` is `All`. If those national rows are missing, the caption says so. Do not build the All cities comparison by adding the city rows: a cited company-wide figure is stored once, with `city` `All`. If a city has no row here, that city's chart shows Tesla alone and says there is no public per-city count for the other operators.
 
 Append one row per operator per city when you find a cited figure. Do not invent a number, and do not copy a statewide TxDMV total into a city.
 
