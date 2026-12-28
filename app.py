@@ -1,5 +1,6 @@
 import base64
 import html
+import importlib
 import json
 import sys
 from pathlib import Path
@@ -18,6 +19,8 @@ from data_signature import file_signature
 from model_rows import resolve_model_rows
 from service_areas import PATH as AREAS_PATH
 from service_areas import feature_collection, generated_at, load_document as read_areas
+import tesla_cities
+importlib.reload(tesla_cities)
 from tesla_cities import HISTORY_PATH as CITY_HISTORY_PATH
 from tesla_cities import OPERATOR_PATH
 from tesla_cities import OTHER_OPERATORS
