@@ -10,6 +10,9 @@ from datetime import datetime
 from pathlib import Path
 
 from tesla_cities import (
+    all_cities_series,
+    all_cities_totals,
+    is_texas_city,
     ALL_CITIES,
     HISTORY_PATH,
     OPERATOR_PATH,
@@ -278,6 +281,109 @@ class TeslaCityTests(unittest.TestCase):
         document = json.loads(PATH.read_text())
         self.assertIsInstance(document["cities"], list)
         self.assertEqual(document["schema_version"], 1)
+
+
+class AllCitiesFormulaTests(unittest.TestCase):
+    def setUp(self):
+        values = [
+            ("Austin", "TX", 1262, "region_assignment"),
+            ("Dallas", "TX", 810, "region_assignment"),
+            ("Houston", "TX", 178, "region_assignment"),
+            ("San Antonio", "TX", 110, "region_assignment"),
+            ("Fort Worth", "TX", 65, "in_service"),
+            ("Bay Area", "CA", 846, "supervised"),
+            ("Miami", "FL", 293, "in_service"),
+            ("Orlando", "FL", 10, "floor"),
+            ("Tampa", "FL", 28, "in_service"),
+        ]
+        self.cities = [{"city": city, "state": state} for city, state, _, _ in values]
+        self.values = values
+        self.rows = self.day("2026-12-28")
+
+    def day(self, date):
+        return [
+            {"date": date, "city": city, "est_fleet": count, "cybercab": None,
+             "model_y": None, "quality": quality}
+            for city, _, count, quality in self.values
+        ]
+
+    def test_registry_above_texas_cities_includes_unassigned_vehicles(self):
+        totals = all_cities_totals(self.cities, self.rows, 2862)
+        self.assertEqual(totals["texas_cities"], 2360)
+        self.assertEqual(totals["non_texas"], 1177)
+        self.assertEqual(totals["unassigned_texas"], 502)
+        self.assertEqual(totals["city_sum"], 3537)
+        self.assertEqual(totals["total"], 4039)
+        self.assertTrue(totals["is_floor"])
+
+    def test_texas_cities_at_or_above_registry_use_city_sum(self):
+        for registry in (2000, 2360):
+            with self.subTest(registry=registry):
+                totals = all_cities_totals(self.cities, self.rows, registry)
+                self.assertEqual(totals["total"], 2360 + 1177)
+                self.assertEqual(totals["unassigned_texas"], 0)
+                self.assertTrue(totals["is_floor"])
+
+    def test_fort_worth_excluded_only_with_dallas_region_assignment(self):
+        for registry in (2000, 2862):
+            with self.subTest(registry=registry):
+                totals = all_cities_totals(self.cities, self.rows, registry)
+                self.assertEqual(totals["excluded"], ["Fort Worth"])
+                self.assertNotIn("Fort Worth", totals["included"])
+                self.assertEqual(totals["texas_cities"], 2360)
+                self.assertEqual(totals["total"], max(registry, 2360) + 1177)
+        separate = [dict(row, quality="in_service") if row["city"] == "Dallas" else row
+                    for row in self.rows]
+        totals = all_cities_totals(self.cities, separate, 2000)
+        self.assertEqual(totals["excluded"], [])
+        self.assertEqual(totals["texas_cities"], 2360 + 65)
+        self.assertEqual(totals["total"], 2360 + 65 + 1177)
+
+    def test_series_switches_formula_on_december_28(self):
+        rows = self.day("2026-12-25") + self.day("2026-12-27") + self.day("2026-12-28") + self.day("2026-12-29")
+        registry = {"2026-12-25": 2862, "2026-12-27": 2862, "2026-12-28": 2862, "2026-12-29": 2900}
+        series = all_cities_series(self.cities, rows, registry)
+        self.assertEqual(
+            [(point["date"], point["total"]) for point in series],
+            [("2026-12-25", 3537), ("2026-12-27", 3537), ("2026-12-28", 4039), ("2026-12-29", 4077)],
+        )
+        self.assertTrue(all(point["is_floor"] for point in series))
+
+    def test_series_uses_only_earlier_registry_when_same_day_is_missing(self):
+        rows = self.day("2026-12-28") + self.day("2026-12-29")
+        series = all_cities_series(self.cities, rows, {"2026-12-27": 2800, "2026-12-30": 5000})
+        self.assertEqual([point["total"] for point in series], [2800 + 1177, 2800 + 1177])
+        self.assertEqual([point["registry_date"] for point in series], ["2026-12-27", "2026-12-27"])
+        missing = all_cities_series(self.cities, rows, {"2026-12-30": 5000})
+        self.assertEqual([point["total"] for point in missing], [3537, 3537])
+
+    def test_state_metadata_future_cities_and_missing_state_fallback(self):
+        cities = self.cities + [{"city": "Las Vegas", "state": "NV"}, {"city": "El Paso", "state": "TX"}]
+        extra = [
+            {"date": "2026-12-28", "city": "Las Vegas", "est_fleet": 20, "cybercab": None,
+             "model_y": None, "quality": "in_service"},
+            {"date": "2026-12-28", "city": "El Paso", "est_fleet": 5, "cybercab": None,
+             "model_y": None, "quality": "in_service"},
+        ]
+        totals = all_cities_totals(cities, self.rows + extra, 2000)
+        self.assertEqual(totals["texas_cities"], 2365)
+        self.assertEqual(totals["non_texas"], 1197)
+        self.assertEqual(totals["total"], 3562)
+        self.assertTrue(is_texas_city({"city": "Austin"}))
+        self.assertTrue(is_texas_city({"city": "El Paso", "state": "TX"}))
+        self.assertFalse(is_texas_city({"city": "Austin", "state": "MN"}))
+        self.assertFalse(is_texas_city({"city": "Miami", "state": ""}))
+
+    def test_selected_cities_keep_plain_sum_and_missing_data_stays_missing(self):
+        austin = [city for city in self.cities if city["city"] == "Austin"]
+        pair = [city for city in self.cities if city["city"] in ("Austin", "Miami")]
+        self.assertEqual(selection_totals(austin, self.rows)["total"], 1262)
+        self.assertEqual(selection_totals(pair, self.rows)["total"], 1262 + 293)
+        self.assertIsNone(all_cities_totals(self.cities, [], 2862)["total"])
+        self.assertEqual(all_cities_totals(self.cities, self.rows, None)["total"], 3537)
+        no_floor = [dict(row, quality="in_service") if row["quality"] == "floor" else row
+                    for row in self.rows]
+        self.assertFalse(all_cities_totals(self.cities, no_floor, 2862)["is_floor"])
 
 
 if __name__ == "__main__":

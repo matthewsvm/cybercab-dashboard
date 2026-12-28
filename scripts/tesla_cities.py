@@ -431,6 +431,83 @@ def selection_totals(cities, history_rows):
     }
 
 
+FORMULA_CHANGE_DATE = "2026-12-28"
+FORMULA_CHANGE_NOTE = (
+    "On Dec 28, 2026, the All cities formula changed from the sum of per-city estimates to "
+    "max(Texas registry, Texas cities sum) + non-Texas cities. "
+    "On that day, the old formula gave at least 3,537 and the new formula gave at least 4,039. "
+    "The +502 difference is a methodology change that includes Texas registry vehicles not assigned "
+    "to a tracked city, not a one-day fleet jump. Chart points before Dec 28, 2026 keep the previous city-sum formula."
+)
+# Used only when a city has no state in its metadata.
+_FALLBACK_TEXAS_CITIES = {"austin", "dallas", "fort worth", "houston", "san antonio"}
+
+
+def is_texas_city(city):
+    state = _text(city.get("state")).upper()
+    if state:
+        return state in ("TX", "TEXAS")
+    return _text(city.get("city")).lower() in _FALLBACK_TEXAS_CITIES
+
+
+def all_cities_totals(cities, history_rows, texas_registry):
+    """max(Texas registry, Texas cities sum) + every non-Texas operating city.
+
+    Fort Worth is dropped from the Texas cities sum when Dallas's region assignment
+    is included. Model splits remain the published per-city splits.
+    """
+    base = selection_totals(cities, history_rows)
+    texas = selection_totals([city for city in cities if is_texas_city(city)], history_rows)
+    other = selection_totals([city for city in cities if not is_texas_city(city)], history_rows)
+    texas_sum = texas["total"] or 0
+    other_sum = other["total"] or 0
+    registry = _whole_number(texas_registry)
+    texas_used = texas_sum if registry is None else max(registry, texas_sum)
+    unassigned = max(registry - texas_sum, 0) if registry is not None else 0
+    result = dict(base)
+    result.update({
+        "total": texas_used + other_sum if base["total"] is not None else None,
+        "city_sum": base["total"],
+        "texas_registry": registry,
+        "texas_cities": texas_sum,
+        "texas_used": texas_used,
+        "non_texas": other_sum,
+        "unassigned_texas": unassigned,
+    })
+    return result
+
+
+def registry_as_of(registry_by_date, date):
+    """Latest registry count on or before date. Never use a later day's registry."""
+    available = [
+        day for day, value in registry_by_date.items()
+        if day <= date and _whole_number(value) is not None
+    ]
+    if not available:
+        return None, None
+    day = max(available)
+    return _whole_number(registry_by_date[day]), day
+
+
+def all_cities_series(cities, history_rows, registry_by_date):
+    """Daily All cities estimates. The new formula starts on Dec 28, 2026."""
+    by_date = {}
+    for row in history_rows:
+        by_date.setdefault(row["date"], []).append(row)
+    points = []
+    for date, rows in sorted(by_date.items()):
+        if date < FORMULA_CHANGE_DATE:
+            day = selection_totals(cities, rows)
+        else:
+            registry, registry_date = registry_as_of(registry_by_date, date)
+            day = all_cities_totals(cities, rows, registry)
+            day["registry_date"] = registry_date
+        if day["total"] is None:
+            continue
+        points.append({"date": date, **day})
+    return points
+
+
 def format_estimate_number(value, is_floor=False):
     if value is None:
         return "no public estimate"

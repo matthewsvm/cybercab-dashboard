@@ -23,9 +23,10 @@ from tesla_cities import OPERATOR_PATH
 from tesla_cities import OTHER_OPERATORS
 from tesla_cities import PATH as CITIES_PATH
 from tesla_cities import (
+    FORMULA_CHANGE_DATE, FORMULA_CHANGE_NOTE, all_cities_series, all_cities_totals,
     area_record, count_kind, estimate_text, format_date, format_estimate_number,
     format_split_number, format_sq_mi, load_cities, load_city_history,
-    load_operator_estimates,     polygon_is_older, selection_totals, status_label,
+    load_operator_estimates,     polygon_is_older, registry_as_of, selection_totals, status_label,
 )
 
 HISTORY_PATH = ROOT / "data" / "history.csv"
@@ -255,12 +256,13 @@ def _city_picker(pack):
         labels,
         key="city_filter",
         placeholder="All cities",
-        help="All cities sums the latest per-city Tesla estimates. "
+        help="All cities is the larger of the Texas registry and the sum of Texas city estimates, "
+             "plus the estimates for cities outside Texas. "
              "Texas (official TxDMV) is the statewide registry, with its longer history.",
     )
     st.caption(
-        "All cities is every Tesla Robotaxi city, from the estimate file. "
-        "It is not the Texas registry. Choose Texas (official TxDMV) for the statewide registration counts."
+        "All cities covers every operating Tesla Robotaxi city nationwide and includes Texas registry vehicles "
+        "not assigned to a tracked city. Choose Texas (official TxDMV) for statewide registration counts only."
     )
     if TEXAS_OFFICIAL in picks:
         return "texas", []
@@ -295,11 +297,21 @@ df = load(str(HISTORY_PATH), file_signature(HISTORY_PATH))
 latest_date = df["date"].max()
 EVENTS = [("2026-10-21", "Tesla Q3 earnings"), ("2026-10-30", "NHTSA response due")]
 
-def add_events(fig, xmax):
+def add_events(fig, xmax, include_formula_change=False):
     for i, (d, label) in enumerate(EVENTS):
         if pd.Timestamp(d) <= xmax + pd.Timedelta(days=30):
             fig.add_vline(x=pd.Timestamp(d).timestamp() * 1000, line_dash="dash", line_color=MUTED,
                           annotation_text=label, annotation_position="top left" if i == 0 else "top right")
+    if include_formula_change and pd.Timestamp(FORMULA_CHANGE_DATE) <= xmax + pd.Timedelta(days=30):
+        fig.add_vline(x=pd.Timestamp(FORMULA_CHANGE_DATE).timestamp() * 1000,
+                      line_dash="dash", line_color="#F5A623")
+        fig.add_annotation(
+            x=FORMULA_CHANGE_DATE, y=0.35, xref="x", yref="paper",
+            text="Dec 28, 2026: formula change<br>(methodology, not a fleet jump)",
+            showarrow=False, xanchor="right", align="right",
+            bgcolor=CARD, bordercolor="#F5A623", borderpad=4,
+            font=dict(color=TEXT, size=13),
+        )
     return fig
 
 def _optional_int(value):
@@ -515,7 +527,17 @@ def _render_selected_fleet(cities):
 def _render_all_cities(frame, cities):
     history = _history_rows()
     national = [row for row in _operator_rows() if row["city"] == "All" and row["est_fleet"] is not None]
-    totals = selection_totals(cities, history)
+    registry, registry_day = _texas_tesla_total(frame)
+    registry_line = (frame[frame["operator"] == "Tesla Robotaxi"]
+                     .groupby("date", as_index=False)["operator_total"].first())
+    registry_by_date = {}
+    for record in registry_line.itertuples(index=False):
+        if not pd.isna(record.operator_total):
+            registry_by_date[pd.Timestamp(record.date).strftime("%Y-%m-%d")] = int(record.operator_total)
+    current_registry, current_registry_day = registry_as_of(
+        registry_by_date, pd.Timestamp(registry_day).strftime("%Y-%m-%d")
+    )
+    totals = all_cities_totals(cities, history, current_registry)
     st.subheader("All cities estimated fleet")
     _metric_row([
         _total_metric(totals),
@@ -524,15 +546,40 @@ def _render_all_cities(frame, cities):
         ("Cities", str(len(cities))),
     ])
     st.html('<span class="cc-est">ESTIMATE</span>')
-    st.caption(
-        "Sum of the latest per-city Tesla estimates. Dallas's region count includes Fort Worth, "
-        "so Fort Worth's separate in-service count is not added. "
-        "Orlando is a published floor, so the total is a lower bound. "
-        "Cybercab and Model Y are the cities that publish a split. "
-        "The Dec 11 vehicle-info lookup covers 1,958 of the 2,295 Texas VINs registered on Dec 12, "
-        "so 337 of those VINs are not in the lookup. 38 checked VINs have no region, and 2 are labeled Merritt Island."
+    caption = (
+        "All cities = max(Texas registry, Texas cities sum) + non-Texas cities, using the latest per-city estimates. "
     )
-    registry, registry_day = _texas_tesla_total(frame)
+    if totals["total"] is not None:
+        if current_registry is None:
+            caption += (
+                "No Texas registry count is on file, so the Texas portion uses the sum of Texas city estimates. "
+                f"{totals['texas_cities']:,} in Texas cities + {totals['non_texas']:,} outside Texas = "
+                f"{format_estimate_number(totals['total'], totals['is_floor'])}. "
+            )
+        else:
+            caption += (
+                f"max({current_registry:,} Texas registry on {format_date(current_registry_day)}, "
+                f"{totals['texas_cities']:,} in Texas cities) + {totals['non_texas']:,} outside Texas = "
+                f"{format_estimate_number(totals['total'], totals['is_floor'])}. "
+            )
+            if totals["unassigned_texas"]:
+                caption += (
+                    f"The Texas registry exceeds the Texas city estimates by {totals['unassigned_texas']:,} vehicles. "
+                    "These unassigned vehicles are included once through the statewide registry. "
+                )
+            else:
+                caption += (
+                    "The Texas city estimates are at least as large as the Texas registry, "
+                    "so the Texas portion uses the city sum without adding the registry on top. "
+                )
+    caption += (
+        "When Dallas's region count is included, it already covers Fort Worth, so Fort Worth is not added separately. "
+        "If any included city is a floor, such as Orlando, the total is a lower bound. "
+        "The Cybercab and Model Y cards show only the cities that publish a split; "
+        "unassigned Texas vehicles are not added to those split cards."
+    )
+    st.caption(caption)
+    st.caption(FORMULA_CHANGE_NOTE)
     latest_rows = frame[frame["date"] == registry_day]
     tesla_rows = latest_rows[latest_rows["operator"] == "Tesla Robotaxi"]
     cybercab = int(tesla_rows.loc[tesla_rows["model"] == "Cybercab", "count"].sum())
@@ -540,23 +587,15 @@ def _render_all_cities(frame, cities):
     st.caption(
         f"Official Texas registry: {registry:,} Tesla Robotaxi vehicles "
         f"({cybercab:,} Cybercab, {model_y:,} Model Y) on {registry_day:%b %d, %Y}. "
-        "TxDMV statewide, cross-checked with fsddb. This is not the all-cities estimate."
+        "TxDMV statewide, cross-checked with fsddb. This is the Texas-only count."
     )
 
     st.subheader("Tesla fleet over time")
-    estimate_points = []
-    by_date = {}
-    for row in history:
-        by_date.setdefault(row["date"], []).append(row)
-    for date, rows in sorted(by_date.items()):
-        day = selection_totals(cities, rows)
-        if day["total"] is None:
-            continue
-        estimate_points.append({
-            "date": pd.Timestamp(date), "count": day["total"], "series": "All cities estimate",
-        })
-    registry_line = (frame[frame["operator"] == "Tesla Robotaxi"]
-                     .groupby("date", as_index=False)["operator_total"].first())
+    series = all_cities_series(cities, history, registry_by_date)
+    estimate_points = [
+        {"date": pd.Timestamp(point["date"]), "count": point["total"], "series": "All cities estimate"}
+        for point in series
+    ]
     registry_line = registry_line.rename(columns={"operator_total": "count"})
     registry_line["series"] = "Texas official registry"
     trend = pd.concat([registry_line, pd.DataFrame(estimate_points)], ignore_index=True)
@@ -565,12 +604,32 @@ def _render_all_cities(frame, cities):
     fig.update_layout(yaxis_title="Vehicles", xaxis_title=None, legend_title=None, height=520)
     fig.update_yaxes(showgrid=False)
     fig.update_xaxes(showgrid=False)
-    add_events(fig, registry_day)
+    event_end = max([registry_day] + [point["date"] for point in estimate_points])
+    add_events(fig, event_end, include_formula_change=True)
     st.plotly_chart(fig, width="stretch")
-    st.caption(
+    chart_caption = (
         "The registry line is official Texas registrations. "
-        "The estimate is the all-cities sum and starts with the Dec 12, 2026 history file."
+        "The all-cities estimate starts with the Dec 12, 2026 history file. "
+        + FORMULA_CHANGE_NOTE
     )
+    carried = [
+        point for point in series
+        if "registry_date" in point and point["registry_date"] != point["date"]
+    ]
+    if carried:
+        chart_caption += (
+            " For estimate dates without a same-day Texas registry count, the chart uses the latest earlier "
+            "registry count, or the Texas city sum if no earlier registry count exists."
+        )
+    if series and totals["total"] is not None and (
+        series[-1]["total"] != totals["total"]
+    ):
+        chart_caption += (
+            f" The current total ({format_estimate_number(totals['total'], totals['is_floor'])}) uses the latest "
+            "available registry and city estimates and may differ from the last chart point, "
+            "which uses only the city estimates recorded on that day and the registry available then."
+        )
+    st.caption(chart_caption)
 
     st.subheader("Operator comparison")
     bars = [{
@@ -589,13 +648,23 @@ def _render_all_cities(frame, cities):
     bar.update_xaxes(showgrid=False)
     left.plotly_chart(bar, width="stretch")
     national_line = pd.DataFrame([
-        {"date": pd.Timestamp("2026-12-12"), "count": totals["total"], "operator": "Tesla"},
+        *[{"date": point["date"], "count": point["count"], "operator": "Tesla"}
+          for point in estimate_points],
         *[{"date": pd.Timestamp(row["date"]), "count": row["est_fleet"], "operator": row["operator"]}
           for row in national],
     ])
-    line = _plot_category_line(national_line, "day", "count", "operator")
-    line.update_layout(yaxis_title="Estimated vehicles", height=420)
-    right.plotly_chart(line, width="stretch")
+    if not national_line.empty:
+        line = _plot_category_line(national_line, "day", "count", "operator")
+        line.update_layout(yaxis_title="Estimated vehicles", height=420)
+        change_label = _day_labels(pd.Series([pd.Timestamp(FORMULA_CHANGE_DATE)])).iloc[0]
+        if (national_line["date"] == pd.Timestamp(FORMULA_CHANGE_DATE)).any():
+            line.add_shape(type="line", x0=change_label, x1=change_label, y0=0, y1=1,
+                           xref="x", yref="paper", line=dict(dash="dash", color="#F5A623"))
+            line.add_annotation(x=change_label, y=0.35, xref="x", yref="paper",
+                                text="Dec 28, 2026: Tesla formula change",
+                                showarrow=False, xanchor="right", bgcolor=CARD,
+                                font=dict(color=TEXT, size=12))
+        right.plotly_chart(line, width="stretch")
     bits = []
     for row in national:
         source = _dated_source(row["source_name"], row["source_url"], row["as_of"])
@@ -606,7 +675,9 @@ def _render_all_cities(frame, cities):
         missing_note = " No cited national figure for " + ", ".join(missing) + "."
     st.caption(
         "ESTIMATE. National figures, not a sum of the city rows. "
-        "One day is on file, so the line is a marker rather than a trend. "
+        "Since Dec 28, 2026, Tesla is max(Texas registry, Texas cities sum) + non-Texas cities; "
+        "the initial +502 difference from the previous city sum is a methodology change. "
+        "The line chart shows Tesla's daily estimates; points before Dec 28, 2026 use the previous city-sum formula. "
         + " ".join(bits) + missing_note
     )
 
