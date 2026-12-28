@@ -99,3 +99,12 @@ date,city,est_fleet,cybercab,model_y,source_name,source_url,quality
 2026-12-25,Orlando,10,,,AI Shift News (Robotaxi Tracker read),https://aishiftnews.ca/robotaxi-radar/,floor
 2026-12-25,San Antonio,110,,,Robotaxi Tracker city page (Tesla VIN lookup),https://robotaxitracker.com/cities/san-antonio,region_assignment
 2026-12-25,Tampa,28,,,AI Shift News (Robotaxi Tracker read),https://aishiftnews.ca/robotaxi-radar/,in_service
+2026-12-28,Austin,1262,,,Robotaxi Tracker city page (Tesla VIN lookup),https://robotaxitracker.com/cities/austin,region_assignment
+2026-12-28,Bay Area,846,,,AI Shift News (Robotaxi Tracker read),https://aishiftnews.ca/robotaxi-radar/,supervised
+2026-12-28,Dallas,810,,,Robotaxi Tracker city page (Tesla VIN lookup),https://robotaxitracker.com/cities/dallas,region_assignment
+2026-12-28,Fort Worth,65,,,AI Shift News (Robotaxi Tracker read),https://aishiftnews.ca/robotaxi-radar/,in_service
+2026-12-28,Houston,178,,,Robotaxi Tracker city page (Tesla VIN lookup),https://robotaxitracker.com/cities/houston,region_assignment
+2026-12-28,Miami,293,,,AI Shift News (Robotaxi Tracker read),https://aishiftnews.ca/robotaxi-radar/,in_service
+2026-12-28,Orlando,10,,,AI Shift News (Robotaxi Tracker read),https://aishiftnews.ca/robotaxi-radar/,floor
+2026-12-28,San Antonio,110,,,Robotaxi Tracker city page (Tesla VIN lookup),https://robotaxitracker.com/cities/san-antonio,region_assignment
+2026-12-28,Tampa,28,,,AI Shift News (Robotaxi Tracker read),https://aishiftnews.ca/robotaxi-radar/,in_service
